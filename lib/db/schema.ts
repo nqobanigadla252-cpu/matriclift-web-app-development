@@ -1,0 +1,59 @@
+import { bigint, boolean, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+
+export const users = pgTable('user', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  email: text('email').notNull(),
+  emailVerified: boolean('emailVerified').notNull(),
+  image: text('image'),
+  createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
+  updatedAt: timestamp('updatedAt', { withTimezone: false }).notNull(),
+})
+
+export const educators = pgTable('educators', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  subject: text('subject').notNull(),
+  initials: text('initials').notNull(),
+  color: text('color').notNull(),
+  bio: text('bio').notNull(),
+  rating: text('rating').notNull(),
+  fee: integer('fee').notNull(),
+  languages: text('languages').notNull(),
+  availability: text('availability').notNull(),
+  phone: text('phone').notNull(),
+  email: text('email').notNull(),
+  userId: text('userId').notNull(),
+  createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
+  updatedAt: timestamp('updatedAt', { withTimezone: false }).notNull(),
+  whatsapp: text('whatsapp'),
+  photo: text('photo'),
+  feeNotes: text('feeNotes').notNull(),
+  visible: boolean('visible').notNull(),
+})
+
+export const learningMaterials = pgTable('learning_materials', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  type: text('type').notNull(),
+  subject: text('subject').notNull(),
+  term: integer('term').notNull(),
+  fileName: text('fileName').notNull(),
+  pathname: text('pathname').notNull(),
+  url: text('url').notNull(),
+  contentType: text('contentType').notNull(),
+  sizeBytes: bigint('sizeBytes', { mode: 'number' }).notNull(),
+  year: integer('year').notNull(),
+  createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
+  userId: text('userId').notNull(),
+  status: text('status').notNull(),
+  views: integer('views').notNull(),
+  downloads: integer('downloads').notNull(),
+  educatorName: text('educatorName'),
+})
+
+export type EducatorRecord = typeof educators.$inferSelect
+export type NewEducatorRecord = typeof educators.$inferInsert
+export type LearningMaterialRecord = typeof learningMaterials.$inferSelect
+export type NewLearningMaterialRecord = typeof learningMaterials.$inferInsert

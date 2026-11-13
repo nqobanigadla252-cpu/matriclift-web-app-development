@@ -1,0 +1,541 @@
+'use client'
+
+import { upload } from '@vercel/blob/client'
+import {
+  ArrowDownToLine,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  FileText,
+  FolderOpen,
+  GraduationCap,
+  ImagePlus,
+  LayoutDashboard,
+  LoaderCircle,
+  Menu,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  Users,
+  X,
+} from 'lucide-react'
+import Link from 'next/link'
+import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import useSWR, { mutate } from 'swr'
+
+type Material = {
+  id: string
+  title: string
+  description: string
+  type: string
+  subject: string
+  term: number
+  fileName: string
+  pathname: string
+  url: string
+  contentType: string
+  sizeBytes: number
+  year: number
+  createdAt: string
+  status: 'published' | 'draft'
+  views: number
+  downloads: number
+  educatorName: string | null
+}
+
+type Educator = {
+  id: string
+  name: string
+  subject: string
+  initials: string
+  color: string
+  bio: string
+  rating: string
+  fee: number
+  languages: string
+  availability: string
+  phone: string
+  whatsapp: string | null
+  email: string
+  photo: string | null
+  feeNotes: string
+  visible: boolean
+}
+
+type UploadJob = { id: string; name: string; progress: number; state: 'uploading' | 'saved' | 'error'; message?: string }
+type EducatorForm = Omit<Educator, 'id' | 'initials' | 'color' | 'subject'> & { id?: string; subjects: string[]; languageList: string[] }
+
+const subjects = ['Mathematics', 'Accounting', 'Mathematical Literacy', 'Physical Sciences', 'Economics', 'Life Sciences', 'Geography', 'Business Studies']
+const folders = [
+  { id: 'recordings', name: 'Class Recordings' },
+  { id: 'study', name: 'Study Material' },
+  { id: 'papers', name: 'Previous Question Papers' },
+  { id: 'memos', name: 'Memos' },
+]
+const fetcher = async (url: string) => {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error('Could not load this section.')
+  return response.json()
+}
+const inputClass = 'min-h-12 w-full rounded-xl border border-[#cbdced] bg-[#e8f1fa] px-4 py-3 text-base text-[#0f2748] outline-none transition focus:border-[#1e4fa3] focus:ring-2 focus:ring-[#1e4fa3]/20'
+const buttonPrimary = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#1e4fa3] px-5 py-3 text-base font-bold text-[#f4f9fd] shadow-sm transition hover:bg-[#173f87] disabled:cursor-not-allowed disabled:opacity-55'
+const buttonSecondary = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#cbdced] bg-[#f4f9fd] px-4 py-3 text-base font-semibold text-[#1e4fa3] transition hover:bg-[#dff0f7]'
+
+function formatSize(bytes: number) {
+  if (!bytes) return '—'
+  return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
+}
+
+function safeFileName(fileName: string) {
+  return fileName.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'upload'
+}
+
+function mimeTypeForFile(file: File) {
+  if (file.type) return file.type
+  const extension = file.name.split('.').pop()?.toLowerCase()
+  const types: Record<string, string> = {
+    mp4: 'video/mp4', mp3: 'audio/mpeg', pdf: 'application/pdf',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+  }
+  return types[extension ?? ''] ?? 'application/octet-stream'
+}
+
+function normalizeFile(file: File) {
+  const type = mimeTypeForFile(file)
+  return file.type === type ? file : new File([file], file.name, { type, lastModified: file.lastModified })
+}
+
+function blankEducator(): EducatorForm {
+  return {
+    name: '', subjects: [], bio: '', rating: '4.8', fee: 180, languages: '', languageList: [],
+    availability: '', phone: '', whatsapp: '', email: '', photo: null, feeNotes: 'Confirm the final rate and availability directly before booking.', visible: true,
+  }
+}
+
+export function AdminPortal({ adminName, adminId }: { adminName: string; adminId: string }) {
+  const { data: materials, error: materialsError, isLoading: materialsLoading } = useSWR<Material[]>('/api/admin/materials', fetcher)
+  const { data: educators, error: educatorsError, isLoading: educatorsLoading } = useSWR<Educator[]>('/api/admin/educators', fetcher)
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'content' | 'educators' | 'settings'>('dashboard')
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [uploadForm, setUploadForm] = useState({ title: '', description: '', subject: subjects[0], term: '1', folder: 'study', year: String(new Date().getFullYear()), educatorName: '', status: 'published' as 'published' | 'draft' })
+  const [jobs, setJobs] = useState<UploadJob[]>([])
+  const [uploadError, setUploadError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [dragActive, setDragActive] = useState(false)
+  const [search, setSearch] = useState('')
+  const [subjectFilter, setSubjectFilter] = useState('All subjects')
+  const [termFilter, setTermFilter] = useState('All terms')
+  const [folderFilter, setFolderFilter] = useState('All folders')
+  const [typeFilter, setTypeFilter] = useState('All types')
+  const [statusFilter, setStatusFilter] = useState('All files')
+  const [editingMaterial, setEditingMaterial] = useState<Material | null>(null)
+  const [editForm, setEditForm] = useState<Partial<Material>>({})
+  const [educatorForm, setEducatorForm] = useState<EducatorForm>(blankEducator())
+  const [editingEducator, setEditingEducator] = useState(false)
+  const [educatorError, setEducatorError] = useState('')
+  const [educatorPhotoBusy, setEducatorPhotoBusy] = useState(false)
+  const [textScale, setTextScale] = useState<'A-' | 'A' | 'A+'>('A')
+  const photoInput = useRef<HTMLInputElement>(null)
+
+  const visibleMaterials = useMemo(() => (materials ?? []).filter((material) => {
+    const textMatches = `${material.title} ${material.description} ${material.fileName} ${material.educatorName ?? ''}`.toLowerCase().includes(search.toLowerCase())
+    return textMatches
+      && (subjectFilter === 'All subjects' || material.subject === subjectFilter)
+      && (termFilter === 'All terms' || material.term === Number(termFilter))
+      && (folderFilter === 'All folders' || material.type === folderFilter)
+      && (typeFilter === 'All types' || material.contentType.startsWith(typeFilter))
+      && (statusFilter === 'All files' || material.status === statusFilter)
+  }), [materials, search, subjectFilter, termFilter, folderFilter, typeFilter, statusFilter])
+
+  const updateJob = (id: string, update: Partial<UploadJob>) => {
+    setJobs((current) => current.map((job) => job.id === id ? { ...job, ...update } : job))
+  }
+
+  const uploadMaterialFiles = async (files: FileList | File[]) => {
+    const selectedFiles = Array.from(files)
+    if (!selectedFiles.length) return
+    setSuccess('')
+    setUploadError('')
+
+    let completedCount = 0
+    for (const originalFile of selectedFiles) {
+      const file = normalizeFile(originalFile)
+      const jobId = crypto.randomUUID()
+      setJobs((current) => [{ id: jobId, name: file.name, progress: 0, state: 'uploading' as const }, ...current].slice(0, 8))
+      try {
+        if (file.size > 250 * 1024 * 1024) throw new Error('Each file must be smaller than 250 MB.')
+        const pathname = `matriclift/${adminId}/materials/${Date.now()}-${safeFileName(file.name)}`
+        const blob = await upload(pathname, file, {
+          access: 'private',
+          handleUploadUrl: '/api/admin/blob-upload',
+          clientPayload: JSON.stringify({ purpose: 'material' }),
+          onUploadProgress: ({ percentage }) => updateJob(jobId, { progress: Math.round(percentage) }),
+        })
+        const baseName = file.name.replace(/\.[^.]+$/, '')
+        const title = selectedFiles.length === 1 && uploadForm.title.trim() ? uploadForm.title.trim() : baseName
+        const response = await fetch('/api/admin/materials', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title,
+            description: uploadForm.description,
+            subject: uploadForm.subject,
+            term: Number(uploadForm.term),
+            type: uploadForm.folder,
+            year: Number(uploadForm.year),
+            educatorName: uploadForm.educatorName,
+            status: uploadForm.status,
+            fileName: file.name,
+            contentType: file.type || 'application/octet-stream',
+            sizeBytes: file.size,
+            pathname: blob.pathname,
+            url: blob.url,
+          }),
+        })
+        if (!response.ok) {
+          const body = await response.json().catch(() => null)
+          throw new Error(body?.error || 'The file uploaded but could not be added to the library.')
+        }
+        completedCount += 1
+        updateJob(jobId, { progress: 100, state: 'saved', message: 'Saved to the learning library.' })
+      } catch (error) {
+        updateJob(jobId, { state: 'error', message: error instanceof Error ? error.message : 'Upload failed.' })
+        setUploadError('One or more files could not be saved. Check each file below and try again if needed.')
+      }
+    }
+
+    await Promise.all([mutate('/api/admin/materials'), mutate('/api/library/materials')])
+    if (completedCount) setSuccess(`${completedCount} file${completedCount === 1 ? '' : 's'} saved. Published files are ready for learners.`)
+  }
+
+  const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files) void uploadMaterialFiles(event.target.files)
+    event.target.value = ''
+  }
+
+  const onDropFiles = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setDragActive(false)
+    if (event.dataTransfer.files.length) void uploadMaterialFiles(event.dataTransfer.files)
+  }
+
+  const saveMaterial = async () => {
+    if (!editingMaterial) return
+    const response = await fetch(`/api/admin/materials/${editingMaterial.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...editingMaterial, ...editForm }),
+    })
+    if (!response.ok) {
+      setUploadError('This file could not be updated. Please check the details and try again.')
+      return
+    }
+    setEditingMaterial(null)
+    setSuccess('File details updated.')
+    await Promise.all([mutate('/api/admin/materials'), mutate('/api/library/materials')])
+  }
+
+  const toggleMaterialStatus = async (material: Material) => {
+    const status = material.status === 'published' ? 'draft' : 'published'
+    const response = await fetch(`/api/admin/materials/${material.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...material, status }),
+    })
+    if (response.ok) {
+      setSuccess(status === 'published' ? 'File published for learners.' : 'File saved as a draft.')
+      await Promise.all([mutate('/api/admin/materials'), mutate('/api/library/materials')])
+    } else setUploadError('The publish status could not be changed.')
+  }
+
+  const deleteMaterial = async (material: Material) => {
+    if (!window.confirm(`Delete “${material.title}” and its uploaded file? This cannot be undone.`)) return
+    const response = await fetch(`/api/admin/materials/${material.id}`, { method: 'DELETE' })
+    if (!response.ok) {
+      setUploadError('This file could not be deleted. Please try again.')
+      return
+    }
+    setSuccess('File deleted.')
+    await Promise.all([mutate('/api/admin/materials'), mutate('/api/library/materials')])
+  }
+
+  const replaceMaterial = async (material: Material, originalFile: File) => {
+    try {
+      const file = normalizeFile(originalFile)
+      if (file.size > 250 * 1024 * 1024) throw new Error('Each file must be smaller than 250 MB.')
+      const blob = await upload(`matriclift/${adminId}/materials/${Date.now()}-${safeFileName(file.name)}`, file, {
+        access: 'private',
+        handleUploadUrl: '/api/admin/blob-upload',
+        clientPayload: JSON.stringify({ purpose: 'material' }),
+      })
+      const response = await fetch(`/api/admin/materials/${material.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...material, pathname: blob.pathname, url: blob.url, fileName: file.name, contentType: file.type, sizeBytes: file.size }),
+      })
+      if (!response.ok) throw new Error('The replacement could not be linked to this material.')
+      setSuccess(`File replaced: ${material.title}.`)
+      await Promise.all([mutate('/api/admin/materials'), mutate('/api/library/materials')])
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : 'The replacement could not be uploaded.')
+    }
+  }
+
+  const openEducator = (educator?: Educator) => {
+    if (!educator) {
+      setEducatorForm(blankEducator())
+    } else {
+      setEducatorForm({
+        ...educator,
+        subjects: educator.subject.split(',').map((value) => value.trim()).filter(Boolean),
+        languageList: educator.languages.split(',').map((value) => value.trim()).filter(Boolean),
+      })
+    }
+    setEditingEducator(Boolean(educator))
+    setEducatorError('')
+    setActiveTab('educators')
+  }
+
+  const saveEducator = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setEducatorError('')
+    const response = await fetch(educatorForm.id ? `/api/admin/educators/${educatorForm.id}` : '/api/admin/educators', {
+      method: educatorForm.id ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...educatorForm, subjects: educatorForm.subjects, languages: educatorForm.languageList }),
+    })
+    const body = await response.json().catch(() => null)
+    if (!response.ok) {
+      setEducatorError(body?.error || 'The educator could not be saved. Check the required details.')
+      return
+    }
+    setEditingEducator(false)
+    setEducatorForm(blankEducator())
+    setSuccess(educatorForm.id ? 'Educator details updated.' : 'Educator added to the directory.')
+    await Promise.all([mutate('/api/admin/educators'), mutate('/api/library/educators')])
+  }
+
+  const deleteEducator = async (educator: Educator) => {
+    if (!window.confirm(`Remove ${educator.name} from the educator directory?`)) return
+    const response = await fetch(`/api/admin/educators/${educator.id}`, { method: 'DELETE' })
+    if (!response.ok) {
+      setEducatorError('This educator could not be removed. Please try again.')
+      return
+    }
+    setSuccess(`${educator.name} was removed.`)
+    await Promise.all([mutate('/api/admin/educators'), mutate('/api/library/educators')])
+  }
+
+  const uploadEducatorPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setEducatorError('Choose a JPG or PNG photo smaller than 5 MB.')
+      return
+    }
+    setEducatorPhotoBusy(true)
+    try {
+      const blob = await upload(`matriclift/${adminId}/educators/${Date.now()}-${safeFileName(file.name)}`, file, {
+        access: 'private',
+        handleUploadUrl: '/api/admin/blob-upload',
+        clientPayload: JSON.stringify({ purpose: 'educator-photo' }),
+      })
+      setEducatorForm((current) => ({ ...current, photo: blob.pathname }))
+    } catch {
+      setEducatorError('The photo could not be uploaded. Please try again.')
+    } finally {
+      setEducatorPhotoBusy(false)
+    }
+  }
+
+  const setEducatorField = <K extends keyof EducatorForm>(key: K, value: EducatorForm[K]) => {
+    setEducatorForm((current) => ({ ...current, [key]: value }))
+  }
+
+  const navItems = [
+    { id: 'dashboard' as const, label: 'Overview', icon: LayoutDashboard },
+    { id: 'content' as const, label: 'Learning materials', icon: FolderOpen },
+    { id: 'educators' as const, label: 'Educators', icon: Users },
+    { id: 'settings' as const, label: 'Settings', icon: GraduationCap },
+  ]
+  const totalDownloads = (materials ?? []).reduce((sum, material) => sum + material.downloads, 0)
+  const totalViews = (materials ?? []).reduce((sum, material) => sum + material.views, 0)
+  const topMaterials = [...(materials ?? [])].sort((left, right) => right.views - left.views).slice(0, 4)
+  const scaleClass = textScale === 'A+' ? 'text-lg' : textScale === 'A-' ? 'text-base' : 'text-[17px]'
+
+  return (
+    <main className={`min-h-[100dvh] bg-[#e8f1fa] text-[#0f2748] ${scaleClass}`}>
+      <div className="min-h-[100dvh] lg:flex">
+        <aside className="hidden w-72 shrink-0 flex-col border-r border-[#cfdeec] bg-[#dff0f7] px-5 py-6 lg:flex">
+          <Link href="/" className="mb-9 flex items-center gap-3 rounded-2xl p-2 text-[#0f2748] no-underline">
+            <span className="flex size-12 items-center justify-center rounded-2xl bg-[#1e4fa3] text-[#f4f9fd]"><GraduationCap size={26} /></span>
+            <span className="text-2xl font-extrabold">Matric<span className="text-[#14a3a3]">Lift</span></span>
+          </Link>
+          <p className="mb-3 px-3 text-base font-bold uppercase tracking-[0.16em] text-[#667b95]">Admin portal</p>
+          <nav className="flex flex-col gap-2" aria-label="Admin navigation">
+            {navItems.map(({ id, label, icon: Icon }) => (
+              <button key={id} onClick={() => { setActiveTab(id); setMobileMenuOpen(false) }} className={`flex min-h-12 items-center gap-3 rounded-xl px-4 text-left font-semibold transition ${activeTab === id ? 'bg-[#1e4fa3] text-[#f4f9fd] shadow-sm' : 'text-[#35516f] hover:bg-[#f4f9fd]'}`}>
+                <Icon size={20} />{label}
+              </button>
+            ))}
+          </nav>
+          <div className="mt-auto rounded-2xl bg-[#f4f9fd] p-4 shadow-sm">
+            <p className="font-bold">Learner view</p>
+            <p className="mt-1 text-base text-[#536a84]">See what your published resources look like.</p>
+            <Link href="/" className="mt-3 inline-flex min-h-12 items-center gap-2 font-bold text-[#1e4fa3] no-underline">Open MatricLift <ArrowRight size={17} /></Link>
+          </div>
+        </aside>
+
+        <section className="min-w-0 flex-1 pb-24 lg:pb-8">
+          <header className="sticky top-0 z-20 flex min-h-20 items-center justify-between gap-4 border-b border-[#cfdeec] bg-gradient-to-r from-[#dceafb] to-[#d8f1ee] px-4 py-3 sm:px-7 lg:px-10">
+            <div className="flex items-center gap-3">
+              <button className="flex size-12 items-center justify-center rounded-xl bg-[#f4f9fd] text-[#1e4fa3] lg:hidden" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label={mobileMenuOpen ? 'Close admin navigation' : 'Open admin navigation'}>
+                {mobileMenuOpen ? <X /> : <Menu />}
+              </button>
+              <div>
+                <p className="text-base font-semibold text-[#60758e]">MatricLift / Admin</p>
+                <h1 className="text-xl font-extrabold sm:text-2xl">{navItems.find((item) => item.id === activeTab)?.label}</h1>
+              </div>
+            </div>
+            <div className="hidden items-center gap-3 sm:flex">
+              <span className="text-base text-[#536a84]">Signed in as <strong className="text-[#0f2748]">{adminName}</strong></span>
+              <Link className={buttonSecondary} href="/">Learner view</Link>
+            </div>
+          </header>
+
+          {mobileMenuOpen && <div className="fixed inset-0 z-30 bg-[#0f2748]/30 lg:hidden" onClick={() => setMobileMenuOpen(false)}>
+            <nav className="absolute inset-x-3 top-20 flex flex-col gap-2 rounded-2xl border border-[#cfdeec] bg-[#f4f9fd] p-3 shadow-xl" aria-label="Admin navigation" onClick={(event) => event.stopPropagation()}>
+              {navItems.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => { setActiveTab(id); setMobileMenuOpen(false) }} className={`flex min-h-12 items-center gap-3 rounded-xl px-4 text-left font-semibold ${activeTab === id ? 'bg-[#1e4fa3] text-[#f4f9fd]' : 'text-[#35516f] hover:bg-[#dff0f7]'}`}><Icon size={20} />{label}</button>)}
+              <Link className="flex min-h-12 items-center gap-3 rounded-xl px-4 font-semibold text-[#35516f] no-underline" href="/">Learner view <ArrowRight size={18} /></Link>
+            </nav>
+          </div>}
+
+          <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-7 lg:px-10 lg:py-8">
+            {success && <div role="status" className="flex items-start gap-3 rounded-2xl border border-[#a6dacf] bg-[#e5f6f1] px-4 py-4 text-[#145e58]"><CheckCircle2 className="mt-0.5 shrink-0" size={20} /><p className="font-semibold">{success}</p><button className="ml-auto rounded-lg p-1" aria-label="Dismiss message" onClick={() => setSuccess('')}><X size={18} /></button></div>}
+            {activeTab === 'dashboard' && <section className="space-y-6" aria-labelledby="overview-heading">
+              <div className="rounded-3xl bg-gradient-to-br from-[#1e4fa3] via-[#225eaa] to-[#14a3a3] p-6 text-[#f4f9fd] shadow-md sm:p-8">
+                <p className="font-bold uppercase tracking-[0.16em] text-[#d9eff6]">Good to see you</p>
+                <h2 id="overview-heading" className="mt-2 text-3xl font-extrabold sm:text-4xl">Welcome back, {adminName.split(' ')[0]}.</h2>
+                <p className="mt-2 max-w-2xl text-base text-[#e0f1f6] sm:text-lg">Keep the learning library clear, current and easy to use for every MatricLift learner.</p>
+                <div className="mt-5 flex flex-wrap gap-3"><button className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#f5b83d] px-5 py-3 font-bold text-[#0f2748]" onClick={() => setActiveTab('content')}><Upload size={18} /> Upload material</button><button className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#d9eff6]/50 bg-[#f4f9fd]/10 px-5 py-3 font-bold text-[#f4f9fd]" onClick={() => openEducator()}><Plus size={18} /> Add educator</button></div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                  { label: 'Learning files', value: materialsLoading ? '—' : (materials?.length ?? 0), detail: 'Published and draft resources', icon: FileText, tint: 'bg-[#e6efff]' },
+                  { label: 'Educators', value: educatorsLoading ? '—' : (educators?.length ?? 0), detail: 'Visible and hidden profiles', icon: Users, tint: 'bg-[#e4f6f2]' },
+                  { label: 'File downloads', value: totalDownloads.toLocaleString(), detail: 'Across your resources', icon: ArrowDownToLine, tint: 'bg-[#fff4df]' },
+                  { label: 'File views', value: totalViews.toLocaleString(), detail: 'Across your resources', icon: Search, tint: 'bg-[#efebff]' },
+                ].map(({ label, value, detail, icon: Icon, tint }) => <article key={label} className="rounded-2xl border border-[#d4e1ed] bg-[#f4f9fd] p-5 shadow-sm"><div className={`flex size-12 items-center justify-center rounded-xl ${tint} text-[#1e4fa3}`}><Icon size={22} /></div><p className="mt-4 text-base font-semibold text-[#536a84]">{label}</p><strong className="mt-1 block text-3xl font-extrabold">{value}</strong><p className="mt-1 text-base text-[#6b7d92]">{detail}</p></article>)}
+              </div>
+              <section className="rounded-2xl border border-[#d4e1ed] bg-[#f4f9fd] p-5 shadow-sm sm:p-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-xl font-extrabold">Most viewed files</h3><p className="mt-1 text-base text-[#60758e]">Resources learners are opening most.</p></div><button className={buttonSecondary} onClick={() => setActiveTab('content')}>Manage files <ArrowRight size={16} /></button></div>
+                {topMaterials.length ? <div className="divide-y divide-[#d4e1ed]">{topMaterials.map((material) => <div key={material.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><span className="font-bold">{material.title}<small className="mt-1 block text-base font-normal text-[#60758e]">{material.subject} · Term {material.term} · {folders.find((folder) => folder.id === material.type)?.name ?? material.type}</small></span><span className="rounded-full bg-[#dff0f7] px-3 py-1 text-base font-bold text-[#1e4fa3]">{material.views} views</span></div>)}</div> : <div className="rounded-xl bg-[#e8f1fa] px-4 py-5 text-base text-[#536a84]">No file views yet. Once resources are in the library, their activity will appear here.</div>}
+              </section>
+            </section>}
+
+            {activeTab === 'content' && <section className="space-y-6" aria-labelledby="content-heading">
+              <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="font-bold uppercase tracking-[0.15em] text-[#14a3a3]">Subject → Term → Folder</p><h2 id="content-heading" className="mt-1 text-3xl font-extrabold">Learning materials</h2><p className="mt-2 text-base text-[#536a84]">Upload directly to the folder learners will use. Files are stored privately and served through a signed-in route.</p></div><button className={buttonSecondary} onClick={() => { setSearch(''); setSubjectFilter('All subjects'); setTermFilter('All terms'); setFolderFilter('All folders'); setTypeFilter('All types'); setStatusFilter('All files') }}>Clear filters</button></div>
+              <div className="grid gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+                <section className="rounded-2xl border border-[#d4e1ed] bg-[#f4f9fd] p-5 shadow-sm sm:p-6" aria-labelledby="upload-heading">
+                  <div className="mb-5"><h3 id="upload-heading" className="text-xl font-extrabold">Upload from device</h3><p className="mt-1 text-base text-[#60758e]">MP4, MP3, PDF, DOCX, PPTX, JPG or PNG. Up to 250 MB per file.</p></div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block font-semibold">Subject<select className={`${inputClass} mt-2`} value={uploadForm.subject} onChange={(event) => setUploadForm({ ...uploadForm, subject: event.target.value })}>{subjects.map((subject) => <option key={subject}>{subject}</option>)}</select></label>
+                    <label className="block font-semibold">Term<select className={`${inputClass} mt-2`} value={uploadForm.term} onChange={(event) => setUploadForm({ ...uploadForm, term: event.target.value })}>{[1, 2, 3, 4].map((term) => <option key={term} value={term}>Term {term}</option>)}</select></label>
+                    <label className="block font-semibold sm:col-span-2">Folder<select className={`${inputClass} mt-2`} value={uploadForm.folder} onChange={(event) => setUploadForm({ ...uploadForm, folder: event.target.value })}>{folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></label>
+                    <label className="block font-semibold sm:col-span-2">Title <span className="font-normal text-[#60758e]">(optional for multiple files)</span><input className={`${inputClass} mt-2`} value={uploadForm.title} onChange={(event) => setUploadForm({ ...uploadForm, title: event.target.value })} placeholder="e.g. Quadratic equations: worked examples" /></label>
+                    <label className="block font-semibold sm:col-span-2">Description<textarea className={`${inputClass} mt-2 min-h-24 resize-y`} value={uploadForm.description} onChange={(event) => setUploadForm({ ...uploadForm, description: event.target.value })} placeholder="What will learners learn from this resource?" /></label>
+                    <label className="block font-semibold">Year<input className={`${inputClass} mt-2`} type="number" min="2000" max="2200" value={uploadForm.year} onChange={(event) => setUploadForm({ ...uploadForm, year: event.target.value })} /></label>
+                    <label className="block font-semibold">Educator name<input className={`${inputClass} mt-2`} value={uploadForm.educatorName} onChange={(event) => setUploadForm({ ...uploadForm, educatorName: event.target.value })} placeholder="Optional" /></label>
+                    <label className="block font-semibold sm:col-span-2">Publish<select className={`${inputClass} mt-2`} value={uploadForm.status} onChange={(event) => setUploadForm({ ...uploadForm, status: event.target.value as 'published' | 'draft' })}><option value="published">Publish now</option><option value="draft">Save as draft</option></select></label>
+                  </div>
+                  <div className={`mt-5 rounded-2xl border-2 border-dashed p-5 text-center transition ${dragActive ? 'border-[#14a3a3] bg-[#e4f6f2]' : 'border-[#b9cde0] bg-[#e8f1fa]'}`} onDragOver={(event) => { event.preventDefault(); setDragActive(true) }} onDragLeave={() => setDragActive(false)} onDrop={onDropFiles}>
+                    <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-[#dff0f7] text-[#1e4fa3]"><Upload size={23} /></div>
+                    <p className="mt-3 font-bold">Drag files here, or choose from your device</p>
+                    <p className="mt-1 text-base text-[#60758e]">You can select more than one file at a time.</p>
+                    <label className={`${buttonPrimary} mt-4 cursor-pointer`}><Upload size={18} /> Choose files<input className="sr-only" type="file" multiple accept=".mp4,.mp3,.pdf,.docx,.pptx,.jpg,.jpeg,.png" onChange={onFileChange} /></label>
+                  </div>
+                  {uploadError && <p role="alert" className="mt-4 rounded-xl bg-[#fff0f2] px-4 py-3 font-semibold text-[#9a3345]">{uploadError}</p>}
+                  {jobs.length > 0 && <div className="mt-5 space-y-3" aria-live="polite"><h4 className="font-bold">Upload progress</h4>{jobs.map((job) => <div key={job.id} className="rounded-xl border border-[#d4e1ed] bg-[#e8f1fa] p-4"><div className="flex items-start justify-between gap-3"><span className="min-w-0 break-all font-semibold">{job.name}<small className={`mt-1 block text-base font-normal ${job.state === 'error' ? 'text-[#9a3345]' : 'text-[#60758e]'}`}>{job.message || (job.state === 'uploading' ? `Uploading ${job.progress}%` : 'Saved')}</small></span>{job.state === 'saved' ? <CheckCircle2 className="shrink-0 text-[#148575]" /> : job.state === 'error' ? <X className="shrink-0 text-[#a44354]" /> : <LoaderCircle className="shrink-0 animate-spin text-[#1e4fa3]" />}</div><div className="mt-3 h-2 overflow-hidden rounded-full bg-[#d4e1ed]"><div className={`h-full rounded-full transition-all ${job.state === 'error' ? 'bg-[#c05667]' : 'bg-[#14a3a3]'}`} style={{ width: `${job.progress}%` }} /></div></div>)}</div>}
+                </section>
+
+                <section className="rounded-2xl border border-[#d4e1ed] bg-[#f4f9fd] p-5 shadow-sm sm:p-6" aria-labelledby="files-heading">
+                  <div className="mb-5 flex items-start justify-between gap-3"><div><h3 id="files-heading" className="text-xl font-extrabold">Manage files</h3><p className="mt-1 text-base text-[#60758e]">Search, edit, replace, move, publish or remove a resource.</p></div><span className="rounded-full bg-[#e4f6f2] px-3 py-1 text-base font-bold text-[#145e58]">{materials?.length ?? 0} files</span></div>
+                  <label className="relative block"><span className="sr-only">Search learning files</span><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[#6b7d92]" size={19} /><input className={`${inputClass} pl-12`} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search title, educator or file name" /></label>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label className="block font-semibold">Subject<select className={`${inputClass} mt-2`} value={subjectFilter} onChange={(event) => setSubjectFilter(event.target.value)}><option>All subjects</option>{subjects.map((subject) => <option key={subject}>{subject}</option>)}</select></label>
+                    <label className="block font-semibold">Term<select className={`${inputClass} mt-2`} value={termFilter} onChange={(event) => setTermFilter(event.target.value)}><option>All terms</option>{[1, 2, 3, 4].map((term) => <option key={term} value={term}>{`Term ${term}`}</option>)}</select></label>
+                    <label className="block font-semibold">Folder<select className={`${inputClass} mt-2`} value={folderFilter} onChange={(event) => setFolderFilter(event.target.value)}><option>All folders</option>{folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></label>
+                    <label className="block font-semibold">File type<select className={`${inputClass} mt-2`} value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option>All types</option><option value="video/">Video</option><option value="audio/">Audio</option><option value="application/pdf">PDF</option><option value="application/vnd.openxmlformats-officedocument.wordprocessingml.document">Word</option><option value="application/vnd.openxmlformats-officedocument.presentationml.presentation">PowerPoint</option><option value="image/">Image</option></select></label><label className="block font-semibold">Status<select className={`${inputClass} mt-2`} value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option>All files</option><option value="published">Published</option><option value="draft">Drafts</option></select></label>
+                  </div>
+                  {materialsError && <p role="alert" className="mt-4 rounded-xl bg-[#fff0f2] px-4 py-3 font-semibold text-[#9a3345]">The materials list could not be loaded. Refresh and try again.</p>}
+                  {materialsLoading ? <div className="mt-5 space-y-3" aria-label="Loading files">{[1, 2, 3].map((item) => <div key={item} className="h-24 animate-pulse rounded-xl bg-[#e8f1fa]" />)}</div> : visibleMaterials.length ? <div className="mt-5 space-y-3">{visibleMaterials.map((material) => <article key={material.id} className="rounded-xl border border-[#d4e1ed] bg-[#e8f1fa] p-4">
+                    <div className="flex items-start gap-3"><div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#dff0f7] text-[#1e4fa3]"><FileText size={21} /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h4 className="break-words font-bold">{material.title}</h4><span className={`rounded-full px-2.5 py-1 text-base font-bold ${material.status === 'published' ? 'bg-[#dff2e8] text-[#17654f]' : 'bg-[#fff4df] text-[#8a6010]'}`}>{material.status}</span></div><p className="mt-1 text-base text-[#536a84]">{material.subject} · Term {material.term} · {folders.find((folder) => folder.id === material.type)?.name ?? material.type}</p><p className="mt-1 break-all text-base text-[#6b7d92]">{material.fileName} · {formatSize(material.sizeBytes)} · {new Date(material.createdAt).toLocaleDateString()}</p></div></div>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button className={buttonSecondary} onClick={() => { setEditingMaterial(material); setEditForm({ title: material.title, description: material.description, subject: material.subject, term: material.term, type: material.type, year: material.year, educatorName: material.educatorName ?? '', status: material.status }) }}><Pencil size={16} /> Edit details / move</button>
+                      <button className={buttonSecondary} onClick={() => void toggleMaterialStatus(material)}>{material.status === 'published' ? 'Unpublish' : 'Publish'}</button>
+                      <label className={`${buttonSecondary} cursor-pointer`}><Upload size={16} /> Replace file<input className="sr-only" type="file" accept=".mp4,.mp3,.pdf,.docx,.pptx,.jpg,.jpeg,.png" onChange={(event) => { const file = event.target.files?.[0]; if (file) void replaceMaterial(material, file); event.target.value = '' }} /></label>
+                      <button className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#e3b9bf] bg-[#fff0f2] px-4 py-3 font-semibold text-[#933b4b]" onClick={() => void deleteMaterial(material)}><Trash2 size={16} /> Delete</button>
+                    </div>
+                    {editingMaterial?.id === material.id && <div className="mt-4 grid gap-3 rounded-xl border border-[#cbdced] bg-[#f4f9fd] p-4 sm:grid-cols-2">
+                      <label className="block font-semibold sm:col-span-2">Title<input className={`${inputClass} mt-2`} value={String(editForm.title ?? '')} onChange={(event) => setEditForm({ ...editForm, title: event.target.value })} /></label>
+                      <label className="block font-semibold">Subject<select className={`${inputClass} mt-2`} value={String(editForm.subject ?? material.subject)} onChange={(event) => setEditForm({ ...editForm, subject: event.target.value })}>{subjects.map((subject) => <option key={subject}>{subject}</option>)}</select></label>
+                      <label className="block font-semibold">Term<select className={`${inputClass} mt-2`} value={String(editForm.term ?? material.term)} onChange={(event) => setEditForm({ ...editForm, term: Number(event.target.value) })}>{[1, 2, 3, 4].map((term) => <option key={term} value={term}>{`Term ${term}`}</option>)}</select></label>
+                      <label className="block font-semibold">Folder<select className={`${inputClass} mt-2`} value={String(editForm.type ?? material.type)} onChange={(event) => setEditForm({ ...editForm, type: event.target.value })}>{folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}</select></label>
+                      <label className="block font-semibold">Year<input className={`${inputClass} mt-2`} type="number" min="2000" max="2200" value={String(editForm.year ?? material.year)} onChange={(event) => setEditForm({ ...editForm, year: Number(event.target.value) })} /></label>
+                      <label className="block font-semibold sm:col-span-2">Description<textarea className={`${inputClass} mt-2 min-h-20`} value={String(editForm.description ?? '')} onChange={(event) => setEditForm({ ...editForm, description: event.target.value })} /></label>
+                      <label className="block font-semibold">Educator name<input className={`${inputClass} mt-2`} value={String(editForm.educatorName ?? '')} onChange={(event) => setEditForm({ ...editForm, educatorName: event.target.value })} /></label>
+                      <label className="block font-semibold">Status<select className={`${inputClass} mt-2`} value={String(editForm.status ?? material.status)} onChange={(event) => setEditForm({ ...editForm, status: event.target.value as 'published' | 'draft' })}><option value="published">Published</option><option value="draft">Draft</option></select></label>
+                      <div className="flex flex-wrap gap-2 sm:col-span-2"><button className={buttonPrimary} onClick={() => void saveMaterial()}>Save changes <Check size={17} /></button><button className={buttonSecondary} onClick={() => setEditingMaterial(null)}>Cancel</button></div>
+                    </div>}
+                  </article>)}</div> : <div className="mt-5 rounded-2xl bg-[#e8f1fa] px-5 py-8 text-center"><div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-[#dff0f7] text-[#1e4fa3]"><FolderOpen size={24} /></div><h4 className="mt-3 text-lg font-bold">No files match those filters</h4><p className="mt-1 text-base text-[#60758e]">Try another subject or folder, or upload a resource for learners.</p></div>}
+                </section>
+              </div>
+            </section>}
+
+            {activeTab === 'educators' && <section className="space-y-6" aria-labelledby="educators-heading">
+              <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="font-bold uppercase tracking-[0.15em] text-[#14a3a3]">People who help learners grow</p><h2 id="educators-heading" className="mt-1 text-3xl font-extrabold">Educator management</h2><p className="mt-2 text-base text-[#536a84]">Contact details, rates and visibility update in the learner directory.</p></div><button className={buttonPrimary} onClick={() => openEducator()}><Plus size={18} /> Add educator</button></div>
+              {educatorsError && <p role="alert" className="rounded-xl bg-[#fff0f2] px-4 py-3 font-semibold text-[#9a3345]">The educator list could not be loaded. Refresh and try again.</p>}
+              {editingEducator && <form onSubmit={saveEducator} className="rounded-2xl border border-[#d4e1ed] bg-[#f4f9fd] p-5 shadow-sm sm:p-6">
+                <div className="mb-5 flex items-start justify-between gap-3"><div><h3 className="text-xl font-extrabold">{educatorForm.id ? 'Edit educator' : 'Add an educator'}</h3><p className="mt-1 text-base text-[#60758e]">Fields marked required are shown to learners.</p></div><button type="button" className="flex size-11 items-center justify-center rounded-xl bg-[#e8f1fa]" aria-label="Close educator form" onClick={() => setEditingEducator(false)}><X /></button></div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block font-semibold">Full name<input required className={`${inputClass} mt-2`} value={educatorForm.name} onChange={(event) => setEducatorField('name', event.target.value)} /></label>
+                  <label className="block font-semibold">Email<input required type="email" className={`${inputClass} mt-2`} value={educatorForm.email} onChange={(event) => setEducatorField('email', event.target.value)} /></label>
+                  <label className="block font-semibold">Phone number<input required type="tel" className={`${inputClass} mt-2`} value={educatorForm.phone} onChange={(event) => setEducatorField('phone', event.target.value)} /></label>
+                  <label className="block font-semibold">WhatsApp number<input type="tel" className={`${inputClass} mt-2`} value={educatorForm.whatsapp ?? ''} onChange={(event) => setEducatorField('whatsapp', event.target.value)} /></label>
+                  <label className="block font-semibold">Rate per hour (R)<input required type="number" min="0" max="10000" className={`${inputClass} mt-2`} value={educatorForm.fee} onChange={(event) => setEducatorField('fee', Number(event.target.value))} /></label>
+                  <label className="block font-semibold">Rating<input required type="number" min="0" max="5" step="0.1" className={`${inputClass} mt-2`} value={educatorForm.rating} onChange={(event) => setEducatorField('rating', event.target.value)} /></label>
+                  <label className="block font-semibold">Availability<input required className={`${inputClass} mt-2`} value={educatorForm.availability} onChange={(event) => setEducatorField('availability', event.target.value)} placeholder="Weekdays, 3–7pm" /></label>
+                  <label className="block font-semibold">Languages<input required className={`${inputClass} mt-2`} value={educatorForm.languageList.join(', ')} onChange={(event) => setEducatorField('languageList', event.target.value.split(',').map((value) => value.trim()).filter(Boolean))} placeholder="English, isiZulu" /></label>
+                  <label className="block font-semibold sm:col-span-2">Short bio<textarea required className={`${inputClass} mt-2 min-h-24`} value={educatorForm.bio} onChange={(event) => setEducatorField('bio', event.target.value)} /></label>
+                  <label className="block font-semibold sm:col-span-2">Session fee notes<textarea className={`${inputClass} mt-2 min-h-20`} value={educatorForm.feeNotes} onChange={(event) => setEducatorField('feeNotes', event.target.value)} /></label>
+                  <fieldset className="sm:col-span-2"><legend className="font-semibold">Subjects taught</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">{subjects.map((subject) => <label key={subject} className="flex min-h-12 items-center gap-3 rounded-xl bg-[#e8f1fa] px-4"><input type="checkbox" className="size-5 accent-[#1e4fa3]" checked={educatorForm.subjects.includes(subject)} onChange={(event) => setEducatorField('subjects', event.target.checked ? [...educatorForm.subjects, subject] : educatorForm.subjects.filter((item) => item !== subject))} /><span>{subject}</span></label>)}</div></fieldset>
+                  <div className="sm:col-span-2"><span className="font-semibold">Educator photo</span><div className="mt-2 flex flex-wrap items-center gap-3"><button type="button" className={buttonSecondary} onClick={() => photoInput.current?.click()} disabled={educatorPhotoBusy}>{educatorPhotoBusy ? <LoaderCircle className="animate-spin" size={18} /> : <ImagePlus size={18} />}{educatorPhotoBusy ? 'Uploading photo' : educatorForm.photo ? 'Change photo' : 'Upload JPG or PNG'}</button><input ref={photoInput} className="sr-only" type="file" accept="image/jpeg,image/png" onChange={(event) => void uploadEducatorPhoto(event)} /><span className="text-base text-[#60758e]">Private photo storage · up to 5 MB</span></div></div>
+                  <label className="flex min-h-12 items-center gap-3 rounded-xl bg-[#e8f1fa] px-4 sm:col-span-2"><input type="checkbox" className="size-5 accent-[#1e4fa3]" checked={educatorForm.visible} onChange={(event) => setEducatorField('visible', event.target.checked)} /><span className="font-semibold">Show educator in the learner directory</span></label>
+                </div>
+                {educatorError && <p role="alert" className="mt-4 rounded-xl bg-[#fff0f2] px-4 py-3 font-semibold text-[#9a3345]">{educatorError}</p>}
+                <div className="mt-5 flex flex-wrap gap-3"><button type="submit" className={buttonPrimary}><Check size={18} /> Save educator</button><button type="button" className={buttonSecondary} onClick={() => setEditingEducator(false)}>Cancel</button></div>
+              </form>}
+              {educatorsLoading ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Loading educators">{[1, 2, 3].map((item) => <div key={item} className="h-64 animate-pulse rounded-2xl bg-[#dff0f7]" />)}</div> : educators?.length ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{educators.map((educator) => <article key={educator.id} className="rounded-2xl border border-[#d4e1ed] bg-[#f4f9fd] p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><div className="flex size-12 items-center justify-center rounded-full font-bold text-[#1e4fa3]" style={{ backgroundColor: educator.color }}>{educator.initials}</div><div><h3 className="font-extrabold">{educator.name}</h3><p className="text-base text-[#60758e]">★ {educator.rating} · R{educator.fee}/hour</p></div></div><span className={`rounded-full px-3 py-1 text-base font-bold ${educator.visible ? 'bg-[#dff2e8] text-[#17654f]' : 'bg-[#e8f1fa] text-[#60758e]'}`}>{educator.visible ? 'Visible' : 'Hidden'}</span></div><p className="mt-4 text-base text-[#536a84]">{educator.subject}</p><p className="mt-2 line-clamp-2 text-base">{educator.bio}</p><p className="mt-3 text-base text-[#60758e]">{educator.phone} · {educator.email}</p><div className="mt-4 flex flex-wrap gap-2"><button className={buttonSecondary} onClick={() => openEducator(educator)}><Pencil size={16} /> Edit</button><button className={buttonSecondary} onClick={() => void (async () => { const response = await fetch(`/api/admin/educators/${educator.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...educator, subjects: educator.subject.split(',').map((value) => value.trim()), languages: educator.languages.split(',').map((value) => value.trim()), visible: !educator.visible }) }); if (response.ok) { await Promise.all([mutate('/api/admin/educators'), mutate('/api/library/educators')]); setSuccess(educator.visible ? 'Educator hidden from learners.' : 'Educator is visible to learners.') } })()}>{educator.visible ? 'Hide' : 'Show'}</button><button className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-[#e3b9bf] bg-[#fff0f2] px-4 py-3 font-semibold text-[#933b4b]" onClick={() => void deleteEducator(educator)}><Trash2 size={16} /> Delete</button></div></article>)}</div> : <div className="rounded-2xl bg-[#f4f9fd] px-5 py-8 text-center"><Users className="mx-auto text-[#1e4fa3]" size={26} /><h3 className="mt-3 text-lg font-bold">No educators yet</h3><p className="mt-1 text-base text-[#60758e]">Add an educator to help learners find the support they need.</p><button className={`${buttonPrimary} mt-4`} onClick={() => openEducator()}><Plus size={17} /> Add educator</button></div>}
+            </section>}
+
+            {activeTab === 'settings' && <section className="space-y-6" aria-labelledby="settings-heading">
+              <div><p className="font-bold uppercase tracking-[0.15em] text-[#14a3a3]">Make MatricLift comfortable to use</p><h2 id="settings-heading" className="mt-1 text-3xl font-extrabold">App settings</h2><p className="mt-2 text-base text-[#536a84]">Text size changes apply to this admin screen for the current visit.</p></div>
+              <section className="max-w-2xl rounded-2xl border border-[#d4e1ed] bg-[#f4f9fd] p-5 shadow-sm sm:p-6"><h3 className="text-xl font-extrabold">Text size</h3><p className="mt-1 text-base text-[#60758e]">Choose a comfortable reading size.</p><div className="mt-4 flex flex-wrap gap-3" role="group" aria-label="Admin text size">{(['A-', 'A', 'A+'] as const).map((value) => <button key={value} className={`min-h-12 min-w-16 rounded-xl border px-4 py-3 font-bold ${textScale === value ? 'border-[#1e4fa3] bg-[#1e4fa3] text-[#f4f9fd]' : 'border-[#cbdced] bg-[#e8f1fa] text-[#1e4fa3]'}`} aria-pressed={textScale === value} onClick={() => setTextScale(value)}>{value}</button>)}</div></section>
+              <section className="max-w-2xl rounded-2xl border border-[#d4e1ed] bg-[#f4f9fd] p-5 shadow-sm sm:p-6"><h3 className="text-xl font-extrabold">One-on-one fee notice</h3><p className="mt-2 text-base text-[#536a84]">One-on-one sessions attract additional fees. Confirm fees directly with the educator.</p><p className="mt-2 text-base text-[#60758e]">This notice is shown on educator profiles so learners know to agree on pricing before booking.</p></section>
+            </section>}
+          </div>
+        </section>
+      </div>
+      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-[#cfdeec] bg-[#f4f9fd]/95 px-2 pb-[env(safe-area-inset-bottom)] pt-2 backdrop-blur lg:hidden" aria-label="Admin tabs">
+        {navItems.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => { setActiveTab(id); setMobileMenuOpen(false) }} className={`flex min-h-14 flex-col items-center justify-center gap-1 text-base font-semibold ${activeTab === id ? 'text-[#1e4fa3]' : 'text-[#667b95]'}`} aria-current={activeTab === id ? 'page' : undefined}><Icon size={19} /><span>{label === 'Learning materials' ? 'Files' : label}</span></button>)}
+      </nav>
+    </main>
+  )
+}

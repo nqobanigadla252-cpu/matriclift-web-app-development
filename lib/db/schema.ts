@@ -53,7 +53,34 @@ export const learningMaterials = pgTable('learning_materials', {
   educatorName: text('educatorName'),
 })
 
+export const sessionRequests = pgTable('session_requests', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull(),
+  learnerId: text('learnerId').notNull(),
+  learnerName: text('learnerName').notNull(),
+  learnerEmail: text('learnerEmail').notNull(),
+  learnerPhone: text('learnerPhone'),
+  subject: text('subject').notNull(),
+  preferredTime: text('preferredTime').notNull(),
+  notes: text('notes').notNull(),
+  status: text('status').notNull(),
+  createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
+  updatedAt: timestamp('updatedAt', { withTimezone: false }).notNull(),
+})
+
+export const announcements = pgTable('announcements', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  status: text('status').notNull(),
+  createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
+  updatedAt: timestamp('updatedAt', { withTimezone: false }).notNull(),
+})
+
 export type EducatorRecord = typeof educators.$inferSelect
 export type NewEducatorRecord = typeof educators.$inferInsert
 export type LearningMaterialRecord = typeof learningMaterials.$inferSelect
 export type NewLearningMaterialRecord = typeof learningMaterials.$inferInsert
+export type SessionRequestRecord = typeof sessionRequests.$inferSelect
+export type AnnouncementRecord = typeof announcements.$inferSelect

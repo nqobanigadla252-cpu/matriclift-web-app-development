@@ -16,7 +16,7 @@ import {
 
 type Subject = { name: string; icon: LucideIcon; color: string; tint: string; short: string }
 type Folder = { name: string; icon: LucideIcon; key: string; count: number }
-type Educator = { id?: string; name: string; subject: string; initials: string; color: string; bio: string; rating: string; fee: number; languages: string; availability: string; phone: string; email: string; whatsapp?: string | null; photoUrl?: string | null; feeNotes?: string }
+type Educator = { id?: string; name: string; subject: string; initials: string; color: string; bio: string; rating: string; fee: number; languages: string; availability: string; phone: string; email: string; whatsapp?: string | null; photoUrl?: string | null; feeNotes?: string; visible?: boolean }
 type LibraryMaterial = { id: string; title: string; description: string; type: string; subject: string; term: number; fileName: string; contentType: string; sizeBytes: number; year: number; createdAt: string; educatorName: string | null; url: string }
 type PublicList<T> = { initialized: boolean; items: T[] }
 type LibraryAnnouncement = Pick<AnnouncementRecord, 'id' | 'title' | 'body' | 'status' | 'createdAt'>
@@ -100,12 +100,13 @@ export function MatricLiftApp({ initialUser }: { initialUser: { id: string; name
     if (libraryAnnouncements?.initialized) setSharedAnnouncements(libraryAnnouncements.items as AnnouncementRecord[])
   }, [libraryAnnouncements, setSharedAnnouncements])
 
-  const educatorSource = libraryEducators?.initialized && !sharedEducators.some((educator) => !educator.isSample)
+  const seededEducators = sharedEducators.some((educator) => educator.isSample)
+    ? sharedEducators.filter((educator) => educator.isSample)
+    : educators
+  const liveEducators = libraryEducators?.initialized
     ? libraryEducators.items
-    : sharedEducators.filter((educator) => educator.visible).map((educator) => ({ ...educator, photoUrl: educator.photoUrl ?? (educator.photo ? `/api/educators/${encodeURIComponent(educator.id)}/photo` : null) }))
-  const directoryEducators = libraryEducators?.initialized && libraryEducators.items.length > 0
-    ? educatorSource
-    : sharedEducators.length ? sharedEducators.filter((educator) => educator.visible).map((educator) => ({ ...educator, photoUrl: educator.photoUrl ?? (educator.photo ? `/api/educators/${encodeURIComponent(educator.id)}/photo` : null) })) : educators
+    : sharedEducators.filter((educator) => !educator.isSample).map((educator) => ({ ...educator, photoUrl: educator.photoUrl ?? (educator.photo ? `/api/educators/${encodeURIComponent(educator.id)}/photo` : null) }))
+  const directoryEducators = [...seededEducators, ...liveEducators].filter((educator) => educator.visible !== false)
   const filteredEducators = directoryEducators.filter((educator) => educatorFilter === 'All subjects' || educator.subject.split(',').map((value) => value.trim()).includes(educatorFilter))
   const geographyEducatorExists = directoryEducators.some((educator) => educator.subject.split(',').map((value) => value.trim()).includes('Geography'))
   const showGeographyPlaceholder = !geographyEducatorExists && (educatorFilter === 'All subjects' || educatorFilter === 'Geography')

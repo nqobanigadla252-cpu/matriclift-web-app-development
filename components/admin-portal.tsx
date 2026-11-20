@@ -169,8 +169,11 @@ export function AdminPortal({ adminName, adminId }: { adminName: string; adminId
   }, [materialRows, materials, setStoreMaterials])
 
   useEffect(() => {
-    if (educatorRows && (educatorRows.length > 0 || !educators.some((educator) => educator.isSample))) {
-      setStoreEducators(educatorRows as EducatorRecord[])
+    if (educatorRows?.length) {
+      const mergedEducators = [...educators.filter((educator) => educator.isSample), ...educatorRows] as EducatorRecord[]
+      if (JSON.stringify(educators) !== JSON.stringify(mergedEducators)) setStoreEducators(mergedEducators)
+    } else if (educatorRows && !educators.some((educator) => educator.isSample)) {
+      setStoreEducators([])
     }
   }, [educatorRows, educators, setStoreEducators])
 

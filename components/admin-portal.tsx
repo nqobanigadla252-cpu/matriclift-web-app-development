@@ -34,6 +34,7 @@ import useSWR, { mutate } from 'swr'
 import { authClient } from '@/lib/auth-client'
 import { AdminManagementSections } from '@/components/admin-management-sections'
 import { type EducatorRecord, type MaterialRecord, useMatricLiftStore } from '@/lib/store'
+import { formatSouthAfricanNumber, normalizeSouthAfricanNumber } from '@/lib/educator-validation'
 
 type Material = {
   id: string
@@ -123,8 +124,8 @@ function normalizeFile(file: File) {
 
 function blankEducator(): EducatorForm {
   return {
-    name: '', subjects: [], bio: '', rating: '4.8', fee: 180, languages: '', languageList: [],
-    availability: '', phone: '', whatsapp: '', email: '', photo: null, feeNotes: 'Confirm the final rate and availability directly before booking.', visible: true,
+    name: '', subjects: [], bio: 'Experienced Matric educator', rating: '', fee: 0, languages: '', languageList: [],
+    availability: '', phone: '', whatsapp: '', email: '', photo: null, feeNotes: 'Ask educator', visible: true,
   }
 }
 
@@ -339,6 +340,8 @@ export function AdminPortal({ adminName, adminId }: { adminName: string; adminId
     } else {
       setEducatorForm({
         ...educator,
+        phone: formatSouthAfricanNumber(educator.phone),
+        whatsapp: formatSouthAfricanNumber(educator.whatsapp || educator.phone),
         subjects: educator.subject.split(',').map((value) => value.trim()).filter(Boolean),
         languageList: educator.languages.split(',').map((value) => value.trim()).filter(Boolean),
       })
@@ -351,6 +354,13 @@ export function AdminPortal({ adminName, adminId }: { adminName: string; adminId
   const saveEducator = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setEducatorError('')
+    const normalizedPhone = normalizeSouthAfricanNumber(educatorForm.phone)
+    const normalizedWhatsApp = normalizeSouthAfricanNumber(educatorForm.whatsapp || educatorForm.phone)
+    if (!normalizedPhone || !normalizedWhatsApp) {
+      setEducatorError('Enter a South African number with 10 digits starting with 0 or in +27 format.')
+      return
+    }
+    const normalizedForm = { ...educatorForm, phone: normalizedPhone, whatsapp: normalizedWhatsApp }
     const sampleEducator = educators.find((educator) => educator.id === educatorForm.id && educator.isSample)
     if (sampleEducator) {
       const updated: EducatorRecord = {
@@ -362,8 +372,8 @@ export function AdminPortal({ adminName, adminId }: { adminName: string; adminId
         fee: educatorForm.fee,
         languages: educatorForm.languageList.join(', '),
         availability: educatorForm.availability,
-        phone: educatorForm.phone,
-        whatsapp: educatorForm.whatsapp || educatorForm.phone,
+        phone: normalizedForm.phone,
+        whatsapp: normalizedForm.whatsapp,
         email: educatorForm.email,
         photo: educatorForm.photo,
         feeNotes: educatorForm.feeNotes,
@@ -378,7 +388,7 @@ export function AdminPortal({ adminName, adminId }: { adminName: string; adminId
     const response = await fetch(educatorForm.id ? `/api/admin/educators/${educatorForm.id}` : '/api/admin/educators', {
       method: educatorForm.id ? 'PATCH' : 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...educatorForm, subjects: educatorForm.subjects, languages: educatorForm.languageList }),
+      body: JSON.stringify({ ...normalizedForm, subjects: normalizedForm.subjects, languages: normalizedForm.languageList }),
     })
     const body = await response.json().catch(() => null)
     if (!response.ok) {
@@ -619,14 +629,14 @@ export function AdminPortal({ adminName, adminId }: { adminName: string; adminId
                 <div className="mb-5 flex items-start justify-between gap-3"><div><h3 className="text-xl font-extrabold">{educatorForm.id ? 'Edit educator' : 'Add an educator'}</h3><p className="mt-1 text-lg text-[#60758e]">Fields marked required are shown to learners.</p></div><button type="button" className="flex size-11 items-center justify-center rounded-xl bg-[#e8f1fa]" aria-label="Close educator form" onClick={() => setEditingEducator(false)}><X /></button></div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block font-semibold">Full name<input required className={`${inputClass} mt-2`} value={educatorForm.name} onChange={(event) => setEducatorField('name', event.target.value)} /></label>
-                  <label className="block font-semibold">Email<input required type="email" className={`${inputClass} mt-2`} value={educatorForm.email} onChange={(event) => setEducatorField('email', event.target.value)} /></label>
-                  <label className="block font-semibold">Phone number<input required type="tel" className={`${inputClass} mt-2`} value={educatorForm.phone} onChange={(event) => setEducatorField('phone', event.target.value)} /></label>
-                  <label className="block font-semibold">WhatsApp number<input type="tel" className={`${inputClass} mt-2`} value={educatorForm.whatsapp ?? ''} onChange={(event) => setEducatorField('whatsapp', event.target.value)} /></label>
-                  <label className="block font-semibold">Rate per hour (R)<input required type="number" min="0" max="10000" className={`${inputClass} mt-2`} value={educatorForm.fee} onChange={(event) => setEducatorField('fee', Number(event.target.value))} /></label>
-                  <label className="block font-semibold">Rating<input required type="number" min="0" max="5" step="0.1" className={`${inputClass} mt-2`} value={educatorForm.rating} onChange={(event) => setEducatorField('rating', event.target.value)} /></label>
-                  <label className="block font-semibold">Availability<input required className={`${inputClass} mt-2`} value={educatorForm.availability} onChange={(event) => setEducatorField('availability', event.target.value)} placeholder="Weekdays, 3–7pm" /></label>
-                  <label className="block font-semibold">Languages<input required className={`${inputClass} mt-2`} value={educatorForm.languageList.join(', ')} onChange={(event) => setEducatorField('languageList', event.target.value.split(',').map((value) => value.trim()).filter(Boolean))} placeholder="English, isiZulu" /></label>
-                  <label className="block font-semibold sm:col-span-2">Short bio<textarea required className={`${inputClass} mt-2 min-h-24`} value={educatorForm.bio} onChange={(event) => setEducatorField('bio', event.target.value)} /></label>
+                  <label className="block font-semibold">Email (optional)<input type="email" className={`${inputClass} mt-2`} value={educatorForm.email} onChange={(event) => setEducatorField('email', event.target.value)} /></label>
+                  <label className="block font-semibold">Phone number<input required type="tel" autoComplete="tel" placeholder="082 264 8067 or +27 82 264 8067" className={`${inputClass} mt-2`} value={educatorForm.phone} onChange={(event) => setEducatorField('phone', event.target.value)} /></label>
+                  <label className="block font-semibold">WhatsApp number<input required type="tel" autoComplete="tel" placeholder="082 264 8067 or +27 82 264 8067" className={`${inputClass} mt-2`} value={educatorForm.whatsapp ?? ''} onChange={(event) => setEducatorField('whatsapp', event.target.value)} /><span className="mt-1 block text-base font-normal text-[#60758e]">Use a 10-digit South African number or +27 format. Saved in wa.me format automatically.</span></label>
+                  <label className="block font-semibold">Rate per hour (R)<input type="number" min="0" max="10000" className={`${inputClass} mt-2`} value={educatorForm.fee || ''} onChange={(event) => setEducatorField('fee', Number(event.target.value))} placeholder="Ask educator" /></label>
+                  <label className="block font-semibold">Rating (optional)<input type="number" min="0" max="5" step="0.1" className={`${inputClass} mt-2`} value={educatorForm.rating} onChange={(event) => setEducatorField('rating', event.target.value)} placeholder="Set when available" /></label>
+                  <label className="block font-semibold">Availability (optional)<input className={`${inputClass} mt-2`} value={educatorForm.availability} onChange={(event) => setEducatorField('availability', event.target.value)} placeholder="Weekdays, 3–7pm" /></label>
+                  <label className="block font-semibold">Languages (optional)<input className={`${inputClass} mt-2`} value={educatorForm.languageList.join(', ')} onChange={(event) => setEducatorField('languageList', event.target.value.split(',').map((value) => value.trim()).filter(Boolean))} placeholder="English, isiZulu" /></label>
+                  <label className="block font-semibold sm:col-span-2">Short bio<textarea className={`${inputClass} mt-2 min-h-24`} value={educatorForm.bio} onChange={(event) => setEducatorField('bio', event.target.value)} placeholder="Experienced Matric educator" /></label>
                   <label className="block font-semibold sm:col-span-2">Session fee notes<textarea className={`${inputClass} mt-2 min-h-20`} value={educatorForm.feeNotes} onChange={(event) => setEducatorField('feeNotes', event.target.value)} /></label>
                   <fieldset className="sm:col-span-2"><legend className="font-semibold">Subjects taught</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">{subjects.map((subject) => <label key={subject} className="flex min-h-14 items-center gap-3 rounded-xl bg-[#e8f1fa] px-4"><input type="checkbox" className="size-5 accent-[#1e4fa3]" checked={educatorForm.subjects.includes(subject)} onChange={(event) => setEducatorField('subjects', event.target.checked ? [...educatorForm.subjects, subject] : educatorForm.subjects.filter((item) => item !== subject))} /><span>{subject}</span></label>)}</div></fieldset>
                   <div className="sm:col-span-2"><span className="font-semibold">Educator photo</span><div className="mt-2 flex flex-wrap items-center gap-3"><button type="button" className={buttonSecondary} onClick={() => photoInput.current?.click()} disabled={educatorPhotoBusy}>{educatorPhotoBusy ? <LoaderCircle className="animate-spin" size={18} /> : <ImagePlus size={18} />}{educatorPhotoBusy ? 'Uploading photo' : educatorForm.photo ? 'Change photo' : 'Upload JPG or PNG'}</button><input ref={photoInput} className="sr-only" type="file" accept="image/jpeg,image/png" onChange={(event) => void uploadEducatorPhoto(event)} /><span className="text-lg text-[#60758e]">Private photo storage · up to 5 MB</span></div></div>
@@ -635,7 +645,7 @@ export function AdminPortal({ adminName, adminId }: { adminName: string; adminId
                 {educatorError && <p role="alert" className="mt-4 rounded-xl bg-[#fff0f2] px-4 py-3 font-semibold text-[#9a3345]">{educatorError}</p>}
                 <div className="mt-5 flex flex-wrap gap-3"><button type="submit" className={buttonPrimary}><Check size={18} /> Save educator</button><button type="button" className={buttonSecondary} onClick={() => setEditingEducator(false)}>Cancel</button></div>
               </form>}
-              {educatorsLoading ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Loading educators">{[1, 2, 3].map((item) => <div key={item} className="h-64 animate-pulse rounded-2xl bg-[#dff0f7]" />)}</div> : educators?.length ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{educators.map((educator) => <article key={educator.id} className="rounded-2xl border border-[#d4e1ed] bg-[#f4f9fd] p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><div className="flex size-12 items-center justify-center rounded-full font-bold text-[#1e4fa3]" style={{ backgroundColor: educator.color }}>{educator.initials}</div><div><h3 className="font-extrabold">{educator.name} {educator.isSample && <span className="align-middle rounded-full bg-[#fff4df] px-2 py-1 text-lg font-bold text-[#765213]">Sample</span>}</h3><p className="text-lg text-[#60758e]">★ {educator.rating} · R{educator.fee}/hour</p></div></div><span className={`rounded-full px-3 py-1 text-lg font-bold ${educator.visible ? 'bg-[#dff2e8] text-[#17654f]' : 'bg-[#e8f1fa] text-[#60758e]'}`}>{educator.visible ? 'Visible' : 'Hidden'}</span></div><p className="mt-4 text-lg text-[#536a84]">{educator.subject}</p><p className="mt-2 line-clamp-2 text-lg">{educator.bio}</p><p className="mt-3 text-lg text-[#60758e]">{educator.phone} · {educator.email}</p><div className="mt-4 flex flex-wrap gap-2"><button className={buttonSecondary} onClick={() => openEducator(educator)}><Pencil size={16} /> Edit</button><button className={buttonSecondary} onClick={() => void toggleEducator(educator)}>{educator.visible ? 'Hide' : 'Show'}</button><button className="inline-flex min-h-14 items-center gap-2 rounded-xl border border-[#e3b9bf] bg-[#fff0f2] px-4 py-3 font-semibold text-[#933b4b]" onClick={() => void deleteEducator(educator)}><Trash2 size={16} /> Delete</button></div></article>)}</div> : <div className="rounded-2xl bg-[#f4f9fd] px-5 py-8 text-center"><Users className="mx-auto text-[#1e4fa3]" size={26} /><h3 className="mt-3 text-lg font-bold">No educators yet</h3><p className="mt-1 text-lg text-[#60758e]">Add an educator to help learners find the support they need.</p><button className={`${buttonPrimary} mt-4`} onClick={() => openEducator()}><Plus size={17} /> Add educator</button></div>}
+              {educatorsLoading && !educators.length ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Loading educators">{[1, 2, 3].map((item) => <div key={item} className="h-64 animate-pulse rounded-2xl bg-[#dff0f7]" />)}</div> : educators.length ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{educators.map((educator) => <article key={educator.id} className="rounded-2xl border border-[#d4e1ed] bg-[#f4f9fd] p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><div className="flex size-12 items-center justify-center rounded-full font-bold text-[#1e4fa3]" style={{ backgroundColor: educator.color }}>{educator.initials}</div><div><h3 className="font-extrabold">{educator.name}</h3><p className="text-lg text-[#60758e]">{educator.rating ? `★ ${educator.rating}` : 'Rating not set'} · {educator.fee > 0 ? `R${educator.fee}/hour` : 'Ask educator'}</p></div></div><span className={`rounded-full px-3 py-1 text-lg font-bold ${educator.visible ? 'bg-[#dff2e8] text-[#17654f]' : 'bg-[#e8f1fa] text-[#60758e]'}`}>{educator.visible ? 'Visible' : 'Hidden'}</span></div><p className="mt-4 text-lg text-[#536a84]">{educator.subject}</p><p className="mt-2 line-clamp-2 text-lg">{educator.bio}</p><p className="mt-3 text-lg text-[#60758e]">{formatSouthAfricanNumber(educator.phone)}{educator.email ? ` · ${educator.email}` : ''}</p><div className="mt-4 flex flex-wrap gap-2"><button className={buttonSecondary} onClick={() => openEducator(educator)}><Pencil size={16} /> Edit</button><button className={buttonSecondary} onClick={() => void toggleEducator(educator)}>{educator.visible ? 'Hide' : 'Show'}</button><button className="inline-flex min-h-14 items-center gap-2 rounded-xl border border-[#e3b9bf] bg-[#fff0f2] px-4 py-3 font-semibold text-[#933b4b]" onClick={() => void deleteEducator(educator)}><Trash2 size={16} /> Delete</button></div></article>)}</div> : <div className="rounded-2xl bg-[#f4f9fd] px-5 py-8 text-center"><Users className="mx-auto text-[#1e4fa3]" size={26} /><h3 className="mt-3 text-lg font-bold">No educators yet</h3><p className="mt-1 text-lg text-[#60758e]">Add an educator to help learners find the support they need.</p><button className={`${buttonPrimary} mt-4`} onClick={() => openEducator()}><Plus size={17} /> Add educator</button></div>}
             </section>}
 
             {(activeTab === 'sessions' || activeTab === 'learners' || activeTab === 'announcements') && <AdminManagementSections activeTab={activeTab} onChange={setSuccess} />}

@@ -33,6 +33,7 @@ import { useRouter } from 'next/navigation'
 import useSWR, { mutate } from 'swr'
 import { authClient } from '@/lib/auth-client'
 import { AdminManagementSections } from '@/components/admin-management-sections'
+import { AdminPasswordForm } from '@/components/admin-password-form'
 import { type EducatorRecord, type MaterialRecord, useMatricLiftStore } from '@/lib/store'
 import { formatSouthAfricanNumber, normalizeSouthAfricanNumber } from '@/lib/educator-validation'
 
@@ -656,6 +657,7 @@ export function AdminPortal({ adminName, adminId }: { adminName: string; adminId
             {activeTab === 'settings' && <section className="space-y-6" aria-labelledby="settings-heading">
               <div><p className="font-bold uppercase tracking-[0.15em] text-[#14a3a3]">Make MatricLift comfortable to use</p><h2 id="settings-heading" className="mt-1 text-3xl font-extrabold">App settings</h2><p className="mt-2 text-lg text-[#536a84]">Text size changes apply to this admin screen for the current visit.</p></div>
               <section className="max-w-2xl rounded-2xl border border-[#d4e1ed] bg-[#f4f9fd] p-5 shadow-sm sm:p-6"><h3 className="text-xl font-extrabold">Text size</h3><p className="mt-1 text-lg text-[#60758e]">Choose a comfortable reading size.</p><div className="mt-4 flex flex-wrap gap-3" role="group" aria-label="Admin text size">{(['A-', 'A', 'A+'] as const).map((value) => <button key={value} className={`min-h-14 min-w-16 rounded-xl border px-4 py-3 font-bold ${textScale === value ? 'border-[#1e4fa3] bg-[#1e4fa3] text-[#f4f9fd]' : 'border-[#cbdced] bg-[#e8f1fa] text-[#1e4fa3]'}`} aria-pressed={textScale === value} onClick={() => setTextScale(value)}>{value}</button>)}</div></section>
+              <AdminPasswordForm />
               <section className="max-w-2xl rounded-2xl border border-[#d4e1ed] bg-[#f4f9fd] p-5 shadow-sm sm:p-6"><h3 className="text-xl font-extrabold">One-on-one fee notice</h3><p className="mt-2 text-lg text-[#536a84]">One-on-one sessions attract additional fees. Confirm fees directly with the educator.</p><p className="mt-2 text-lg text-[#60758e]">This notice is shown on educator profiles so learners know to agree on pricing before booking.</p></section>
             </section>}
           </div>

@@ -29,3 +29,23 @@
 .app-shell .eyebrow{font-size:16px}
 .app-shell[data-text-size="A-"] p,.app-shell[data-text-size="A-"] small,.app-shell[data-text-size="A-"] label,.app-shell[data-text-size="A-"] .file-details>div{font-size:16px}
 .app-shell[data-text-size="A+"] p,.app-shell[data-text-size="A+"] small,.app-shell[data-text-size="A+"] label,.app-shell[data-text-size="A+"] .file-details>div{font-size:20px}
+
+:root{--background:#eef3ff;--foreground:#172447;--card:#ffffff;--card-foreground:#172447;--popover:#ffffff;--popover-foreground:#172447;--primary:#5146d8;--primary-foreground:#ffffff;--secondary:#e8e9ff;--secondary-foreground:#37318f;--muted:#eef0fb;--muted-foreground:#66708f;--accent:#22b8a7;--accent-foreground:#062c36;--border:#dce2f2;--input:#d4dcef;--ring:#22b8a7}
+.login-shell{background:radial-gradient(ellipse at 12% 10%,#d9f6f0 0,transparent 36%),#eef3ff}
+.login-card{background:#fff;border-color:#dce2f2;box-shadow:0 20px 60px #22265d12}
+.brand{color:#28285f}.brand-mark{background:#5146d8}.brand-lift,.login-card h1 span{color:#18a999}
+.login-card h1{color:#20244d}.primary-button,.app-shell .primary-button{background:#5146d8}.primary-button:hover{background:#4035c0}
+.role-picker{background:#f0f1fb}.role-picker button.role-active{color:#4035c0}
+.login-input:focus,.session-form input:focus,.session-form select:focus,.session-form textarea:focus,.upload-form input:focus,.upload-form select:focus,.upload-form textarea:focus{border-color:#5146d8;box-shadow:0 0 0 3px #e1e0ff}
+.login-visual{background:#25245f}.visual-overlay>span{color:#70e1d2}
+.app-shell{background:#eef3ff;color:#172447;--ink:#172447;--sub:#66708f;--surface:#fff;--line:#dce2f2;--soft:#e8e9ff}
+.app-shell .sidebar,.app-shell .topbar,.app-shell .bottom-nav,.app-shell .profile-card,.app-shell .folder-card,.app-shell .term-card,.app-shell .subject-card,.app-shell .educator-card,.app-shell .file-row,.app-shell .dashboard-section,.app-shell .settings-card{background:#fff;border-color:#dce2f2}
+.nav-active{background:#e8e9ff;color:#4035c0}.nav-active svg,.nav-count{color:#4035c0}.nav-count{background:#dcddff}
+.brand-mark{box-shadow:0 5px 14px #5146d833}.hero-banner{background:#25245f}.banner-shade{background:linear-gradient(90deg,#25245f 0%,#33317d 44%,#33317d99 60%,transparent 83%)}
+.hero-banner-copy>span,.wave{color:#70e1d2}.hero-banner-copy button{background:#25c4b2;color:#092e37}
+.week-icon{background:#ddf7f2;color:#138c82}.streak-dot{background:#22b8a7;box-shadow:0 0 0 3px #dff8f3}
+.text-link,.help-card button{color:#5146d8}.subject-card:hover,.term-card:hover,.folder-card:hover{border-color:#aaa9ed;box-shadow:0 7px 20px #34308b14}
+.progress-line i,.term-progress i{background:#22b8a7}.tip-card{background:#e8f8f5;border-color:#c8eee7}.tip-mark{background:#d5f3ed;color:#128b80}
+.recent-file{background:#e8e9ff;color:#5146d8}.recent-file-1{background:#ddf7f2;color:#128b80}.recent-file-2{background:#eee9ff;color:#7851ca}
+.app-shell .primary-button{color:#fff}
+.app-shell:not(.app-dark) .sidebar,.app-shell:not(.app-dark) .topbar,.app-shell:not(.app-dark) .bottom-nav,.app-shell:not(.app-dark) .profile-card,.app-shell:not(.app-dark) .folder-card,.app-shell:not(.app-dark) .term-card,.app-shell:not(.app-dark) .subject-card,.app-shell:not(.app-dark) .educator-card,.app-shell:not(.app-dark) .file-row,.app-shell:not(.app-dark) .dashboard-section,.app-shell:not(.app-dark) .settings-card{background:#fff;border-color:#dce2f2}

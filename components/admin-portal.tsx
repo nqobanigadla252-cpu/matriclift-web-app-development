@@ -11,6 +11,7 @@ import {
   CalendarClock,
   ClipboardList,
   FileText,
+  Ellipsis,
   FolderOpen,
   GraduationCap,
   ImagePlus,
@@ -152,7 +153,7 @@ export function AdminPortal({ adminName, adminId, canManageUsers, allowedSubject
   const setStoreMaterials = useMatricLiftStore((state) => state.setFiles)
   const setStoreEducators = useMatricLiftStore((state) => state.setEducators)
   const [activeTab, setActiveTab] = useState<'dashboard' | 'content' | 'educators' | 'quizzes' | 'chats' | 'sessions' | 'users' | 'announcements' | 'settings'>('dashboard')
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [sheet, setSheet] = useState<'all' | 'more' | null>(null)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [uploadForm, setUploadForm] = useState({ title: '', description: '', subject: scopedSubjects[0] ?? '', term: '1', folder: 'study', year: String(new Date().getFullYear()), educatorName: '', status: 'published' as 'published' | 'draft' })
   const [jobs, setJobs] = useState<UploadJob[]>([])
@@ -539,6 +540,18 @@ export function AdminPortal({ adminName, adminId, canManageUsers, allowedSubject
     { id: 'announcements' as const, label: 'Announcements', icon: Megaphone },
     { id: 'settings' as const, label: 'Settings', icon: GraduationCap },
   ]
+  const primaryIds = isEducator ? ['dashboard', 'content', 'quizzes', 'chats'] : ['dashboard', 'content', 'chats', 'users']
+  const shortLabels: Record<string, string> = { dashboard: 'Dashboard', content: isEducator ? 'My Subjects' : 'Content', quizzes: 'Tests', chats: 'Chats', users: 'Users' }
+  const primaryTabs = primaryIds.map((id) => navItems.find((item) => item.id === id)).filter((item): item is (typeof navItems)[number] => Boolean(item))
+  const moreTabs = navItems.filter((item) => !primaryIds.includes(item.id))
+  const moreActive = moreTabs.some((item) => item.id === activeTab)
+
+  useEffect(() => {
+    if (!sheet) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSheet(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sheet])
   const sampleLearners = learners.filter((learner) => learner.isSample).length
   const sampleRequests = sessionRequests.filter((item) => item.isSample && item.status === 'new').length
   const localDownloads = materials.reduce((sum, material) => sum + material.downloads, 0)
@@ -567,7 +580,7 @@ export function AdminPortal({ adminName, adminId, canManageUsers, allowedSubject
           <p className="mb-2 px-3 text-base font-bold uppercase tracking-[0.16em] text-[#667b95]">{isEducator ? 'Educator portal' : 'Admin portal'}</p>
           <nav className="flex flex-col gap-1" aria-label="Admin navigation">
             {navItems.map(({ id, label, icon: Icon }) => (
-              <button key={id} onClick={() => { setActiveTab(id); setMobileMenuOpen(false) }} className={`flex min-h-11 items-center gap-3 rounded-xl px-4 text-left font-semibold transition ${activeTab === id ? 'bg-[#1e4fa3] text-[#f4f9fd] shadow-sm' : 'text-[#35516f] hover:bg-[#f4f9fd]'}`}>
+              <button key={id} onClick={() => { setActiveTab(id); setSheet(null) }} className={`flex min-h-11 items-center gap-3 rounded-xl px-4 text-left font-semibold transition ${activeTab === id ? 'bg-[#1e4fa3] text-[#f4f9fd] shadow-sm' : 'text-[#35516f] hover:bg-[#f4f9fd]'}`}>
                 <Icon size={20} />{label}
               </button>
             ))}
@@ -580,11 +593,11 @@ export function AdminPortal({ adminName, adminId, canManageUsers, allowedSubject
           </div>
         </aside>
 
-        <section className="min-w-0 flex-1 pb-24 lg:pb-8">
+        <section className="min-w-0 flex-1 pb-24 md:pb-8">
           <header className="sticky top-0 z-20 flex min-h-20 items-center justify-between gap-4 border-b border-[#cfdeec] bg-gradient-to-r from-[#dceafb] to-[#d8f1ee] px-4 py-3 sm:px-7 lg:px-10">
             <div className="flex items-center gap-3">
-              <button className="flex size-12 items-center justify-center rounded-xl bg-[#f4f9fd] text-[#1e4fa3]" onClick={() => { if (window.matchMedia('(min-width: 1024px)').matches) { setSidebarCollapsed((c) => !c) } else { setMobileMenuOpen((o) => !o) } }} aria-label={mobileMenuOpen ? 'Close admin navigation' : 'Toggle admin navigation'}>
-                {mobileMenuOpen ? <X /> : <Menu />}
+              <button className="flex size-12 items-center justify-center rounded-xl bg-[#f4f9fd] text-[#1e4fa3]" onClick={() => { if (window.matchMedia('(min-width: 1024px)').matches) { setSidebarCollapsed((c) => !c) } else { setSheet((current) => current ? null : 'all') } }} aria-label={sheet ? 'Close navigation' : 'Open navigation'}>
+                {sheet ? <X /> : <Menu />}
               </button>
               <div>
                 <p className="text-lg font-semibold text-[#60758e]">MatricLift / {isEducator ? 'Educator' : 'Admin'}</p>
@@ -595,10 +608,12 @@ export function AdminPortal({ adminName, adminId, canManageUsers, allowedSubject
             </div>
           </header>
 
-          {mobileMenuOpen && <div className="fixed inset-0 z-30 bg-[#0f2748]/30 lg:hidden" onClick={() => setMobileMenuOpen(false)}>
-            <nav className="absolute inset-x-3 top-20 flex flex-col gap-2 rounded-2xl border border-[#cfdeec] bg-[#f4f9fd] p-3 shadow-xl" aria-label="Admin navigation" onClick={(event) => event.stopPropagation()}>
-              {navItems.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => { setActiveTab(id); setMobileMenuOpen(false) }} className={`flex min-h-11 items-center gap-3 rounded-xl px-4 text-left font-semibold ${activeTab === id ? 'bg-[#1e4fa3] text-[#f4f9fd]' : 'text-[#35516f] hover:bg-[#dff0f7]'}`}><Icon size={20} />{label}</button>)}
-              <Link className="flex min-h-11 items-center gap-3 rounded-xl px-4 font-semibold text-[#35516f] no-underline" href="/">Back to learner app <ArrowRight size={18} /></Link>
+          {sheet && <div className="fixed inset-0 z-30 bg-[#0f274866] lg:hidden" onClick={() => setSheet(null)}>
+            <nav className="absolute inset-x-0 bottom-0 flex max-h-[72dvh] flex-col gap-1 overflow-y-auto rounded-t-2xl border-t border-[#cfdeec] bg-[#f4f9fd] px-3 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-2 shadow-xl" aria-label={sheet === 'more' ? 'More pages' : 'Admin navigation'} onClick={(event) => event.stopPropagation()}>
+              <div className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-[#cbdced]" />
+              {(sheet === 'more' ? moreTabs : navItems).map(({ id, label, icon: Icon }) => <button key={id} onClick={() => { setActiveTab(id); setSheet(null) }} className={`flex min-h-11 items-center gap-3 rounded-xl px-4 text-left font-semibold ${activeTab === id ? 'bg-[#1e4fa3] text-[#f4f9fd]' : 'text-[#35516f] hover:bg-[#dff0f7]'}`}><Icon size={20} />{label}</button>)}
+              <div className="my-1 border-t border-[#d4e1ed]" />
+              <Link className="flex min-h-11 items-center gap-3 rounded-xl px-4 font-semibold text-[#35516f] no-underline" href="/" onClick={() => setSheet(null)}>Back to learner app <ArrowRight size={18} /></Link>
               <button className="flex min-h-11 items-center gap-3 rounded-xl px-4 font-semibold text-[#9a3345]" onClick={() => void handleLogout()}><LogOut size={20} /> Log out</button>
             </nav>
           </div>}
@@ -773,8 +788,9 @@ export function AdminPortal({ adminName, adminId, canManageUsers, allowedSubject
           <div className="mt-5 flex flex-wrap gap-3"><button type="submit" className={buttonPrimary} disabled={resetBusy}>{resetBusy ? 'Saving…' : 'Reset password'}</button><button type="button" className={buttonSecondary} onClick={() => setResetTarget(null)}>Cancel</button></div>
         </form>
       </div>}
-      <nav className="fixed inset-x-0 bottom-0 z-20 flex gap-1 overflow-x-auto border-t border-[#cfdeec] bg-[#f4f9fd]/95 px-2 pb-[env(safe-area-inset-bottom)] pt-2 backdrop-blur lg:hidden" aria-label="Admin tabs">
-        {navItems.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => { setActiveTab(id); setMobileMenuOpen(false) }} className={`flex min-h-11 min-w-[104px] shrink-0 flex-col items-center justify-center gap-1 px-1 text-lg font-semibold ${activeTab === id ? 'text-[#1e4fa3]' : 'text-[#667b95]'}`} aria-current={activeTab === id ? 'page' : undefined}><Icon size={19} /><span className="text-center leading-tight">{label}</span></button>)}
+      <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-[#cfdeec] bg-[#f4f9fd]/95 px-1 pb-[calc(env(safe-area-inset-bottom)+4px)] pt-1 backdrop-blur md:hidden" aria-label="Primary tabs">
+        {primaryTabs.map(({ id, icon: Icon }) => <button key={id} onClick={() => setActiveTab(id)} className={`relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg font-semibold ${activeTab === id ? 'text-[#1e4fa3]' : 'text-[#667b95]'}`} aria-current={activeTab === id ? 'page' : undefined}>{activeTab === id && <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-[#1e4fa3]" />}<Icon size={20} /><span className="text-xs leading-tight">{shortLabels[id]}</span></button>)}
+        <button onClick={() => setSheet('more')} aria-expanded={sheet === 'more'} className={`relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg font-semibold ${moreActive || sheet === 'more' ? 'text-[#1e4fa3]' : 'text-[#667b95]'}`}>{(moreActive || sheet === 'more') && <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-[#1e4fa3]" />}<Ellipsis size={20} /><span className="text-xs leading-tight">More</span></button>
       </nav>
     </main>
   )

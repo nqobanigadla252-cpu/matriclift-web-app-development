@@ -1,7 +1,7 @@
-import { del, get } from '@vercel/blob'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { getAdminFromRequest } from '@/lib/admin'
+import { delBlob, getBlob } from '@/lib/blob'
 import { db } from '@/lib/db'
 import { educators } from '@/lib/db/schema'
 import { cleanEducatorInput } from '@/lib/educator-validation'
@@ -19,18 +19,18 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     if (!values) return NextResponse.json({ error: 'Check the educator details and try again.' }, { status: 400 })
 
     const [existing] = await db.select().from(educators)
-      .where(and(eq(educators.id, id), eq(educators.userId, admin.id))).limit(1)
+      .where(eq(educators.id, id)).limit(1)
     if (!existing) return NextResponse.json({ error: 'Educator not found.' }, { status: 404 })
 
-    if (values.photo && values.photo !== existing.photo && !(await get(values.photo, { access: 'private' }))) {
+    if (values.photo && values.photo !== existing.photo && !(await getBlob(values.photo, { access: 'private' }))) {
       return NextResponse.json({ error: 'The educator photo could not be found.' }, { status: 400 })
     }
 
     const [updated] = await db.update(educators).set(values)
-      .where(and(eq(educators.id, id), eq(educators.userId, admin.id))).returning()
+      .where(eq(educators.id, id)).returning()
 
     if (existing.photo && existing.photo !== updated.photo) {
-      try { await del(existing.photo) } catch (error) { console.error('MatricLift educator photo cleanup failed:', error) }
+      try { await delBlob(existing.photo) } catch (error) { console.error('MatricLift educator photo cleanup failed:', error) }
     }
     return NextResponse.json(updated)
   } catch {
@@ -44,12 +44,12 @@ export async function DELETE(request: Request, { params }: RouteContext) {
 
   const { id } = await params
   const [existing] = await db.select({ id: educators.id, photo: educators.photo }).from(educators)
-    .where(and(eq(educators.id, id), eq(educators.userId, admin.id))).limit(1)
+    .where(eq(educators.id, id)).limit(1)
   if (!existing) return NextResponse.json({ error: 'Educator not found.' }, { status: 404 })
 
-  await db.delete(educators).where(and(eq(educators.id, id), eq(educators.userId, admin.id)))
+  await db.delete(educators).where(eq(educators.id, id))
   if (existing.photo) {
-    try { await del(existing.photo) } catch (error) { console.error('MatricLift educator photo cleanup failed:', error) }
+    try { await delBlob(existing.photo) } catch (error) { console.error('MatricLift educator photo cleanup failed:', error) }
   }
   return NextResponse.json({ success: true })
 }

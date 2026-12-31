@@ -1,7 +1,7 @@
-import { get } from '@vercel/blob'
-import { and, desc, eq } from 'drizzle-orm'
+import { desc, inArray } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
-import { getAdminFromRequest } from '@/lib/admin'
+import { getAdminFromRequest, getEducatorSubjectScope } from '@/lib/admin'
+import { getBlob } from '@/lib/blob'
 import { db } from '@/lib/db'
 import { learningMaterials } from '@/lib/db/schema'
 
@@ -22,8 +22,11 @@ export async function GET(request: Request) {
   const admin = await getAdminFromRequest(request)
   if (!admin) return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 })
 
+  const scope = await getEducatorSubjectScope(admin)
+  if (scope && !scope.length) return NextResponse.json([])
+
   const rows = await db.select().from(learningMaterials)
-    .where(eq(learningMaterials.userId, admin.id))
+    .where(scope ? inArray(learningMaterials.subject, scope) : undefined)
     .orderBy(desc(learningMaterials.createdAt))
   return NextResponse.json(rows)
 }
@@ -49,7 +52,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Check the file details and try again.' }, { status: 400 })
     }
 
-    const blob = await get(pathname, { access: 'private' })
+    const scope = await getEducatorSubjectScope(admin)
+    if (scope && !scope.includes(subject)) {
+      return NextResponse.json({ error: 'You can only upload to your allocated subjects.' }, { status: 403 })
+    }
+
+    const blob = await getBlob(pathname, { access: 'private' })
     if (!blob) return NextResponse.json({ error: 'The uploaded file could not be found.' }, { status: 400 })
 
     const [created] = await db.insert(learningMaterials).values({

@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   if (!session?.user) return NextResponse.json({ error: 'Sign in to view your requests.' }, { status: 401 })
 
   try {
-    const rows = await db.select({ id: sessionRequests.id, subject: sessionRequests.subject, preferredTime: sessionRequests.preferredTime, notes: sessionRequests.notes, status: sessionRequests.status, createdAt: sessionRequests.createdAt })
+    const rows = await db.select({ id: sessionRequests.id, subject: sessionRequests.subject, preferredTime: sessionRequests.preferredTime, notes: sessionRequests.notes, status: sessionRequests.status, meetingLink: sessionRequests.meetingLink, educatorReply: sessionRequests.educatorReply, createdAt: sessionRequests.createdAt, updatedAt: sessionRequests.updatedAt })
       .from(sessionRequests)
       .where(eq(sessionRequests.learnerId, session.user.id))
       .orderBy(desc(sessionRequests.createdAt))

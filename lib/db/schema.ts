@@ -3,9 +3,47 @@ import { bigint, boolean, integer, pgTable, text, timestamp } from 'drizzle-orm/
 export const users = pgTable('user', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
-  email: text('email').notNull(),
+  email: text('email').notNull().unique(),
   emailVerified: boolean('emailVerified').notNull(),
   image: text('image'),
+  subjects: text('subjects'),
+  role: text('role').notNull().default('learner'),
+  createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
+  updatedAt: timestamp('updatedAt', { withTimezone: false }).notNull(),
+})
+
+export const sessions = pgTable('session', {
+  id: text('id').primaryKey(),
+  expiresAt: timestamp('expiresAt', { withTimezone: false }).notNull(),
+  token: text('token').notNull().unique(),
+  createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
+  updatedAt: timestamp('updatedAt', { withTimezone: false }).notNull(),
+  ipAddress: text('ipAddress'),
+  userAgent: text('userAgent'),
+  userId: text('userId').notNull().references(() => users.id, { onDelete: 'cascade' }),
+})
+
+export const accounts = pgTable('account', {
+  id: text('id').primaryKey(),
+  accountId: text('accountId').notNull(),
+  providerId: text('providerId').notNull(),
+  userId: text('userId').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  accessToken: text('accessToken'),
+  refreshToken: text('refreshToken'),
+  idToken: text('idToken'),
+  accessTokenExpiresAt: timestamp('accessTokenExpiresAt', { withTimezone: false }),
+  refreshTokenExpiresAt: timestamp('refreshTokenExpiresAt', { withTimezone: false }),
+  scope: text('scope'),
+  password: text('password'),
+  createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
+  updatedAt: timestamp('updatedAt', { withTimezone: false }).notNull(),
+})
+
+export const verifications = pgTable('verification', {
+  id: text('id').primaryKey(),
+  identifier: text('identifier').notNull(),
+  value: text('value').notNull(),
+  expiresAt: timestamp('expiresAt', { withTimezone: false }).notNull(),
   createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
   updatedAt: timestamp('updatedAt', { withTimezone: false }).notNull(),
 })
@@ -64,6 +102,8 @@ export const sessionRequests = pgTable('session_requests', {
   preferredTime: text('preferredTime').notNull(),
   notes: text('notes').notNull(),
   status: text('status').notNull(),
+  meetingLink: text('meetingLink'),
+  educatorReply: text('educatorReply'),
   createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
   updatedAt: timestamp('updatedAt', { withTimezone: false }).notNull(),
 })
@@ -78,9 +118,60 @@ export const announcements = pgTable('announcements', {
   updatedAt: timestamp('updatedAt', { withTimezone: false }).notNull(),
 })
 
+export const quizzes = pgTable('quizzes', {
+  id: text('id').primaryKey(),
+  userId: text('userId').notNull(),
+  title: text('title').notNull(),
+  subject: text('subject').notNull(),
+  term: integer('term').notNull(),
+  description: text('description').notNull(),
+  questions: text('questions').notNull(),
+  status: text('status').notNull(),
+  educatorName: text('educatorName').notNull(),
+  createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
+  updatedAt: timestamp('updatedAt', { withTimezone: false }).notNull(),
+})
+
+export const quizSubmissions = pgTable('quiz_submissions', {
+  id: text('id').primaryKey(),
+  quizId: text('quizId').notNull(),
+  learnerId: text('learnerId').notNull(),
+  learnerName: text('learnerName').notNull(),
+  learnerEmail: text('learnerEmail').notNull(),
+  answers: text('answers').notNull(),
+  score: integer('score').notNull(),
+  maxScore: integer('maxScore').notNull(),
+  pendingMarks: integer('pendingMarks').notNull(),
+  createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
+})
+
+export const chatThreads = pgTable('chat_threads', {
+  id: text('id').primaryKey(),
+  learnerId: text('learnerId').notNull(),
+  learnerName: text('learnerName').notNull(),
+  learnerEmail: text('learnerEmail').notNull(),
+  subject: text('subject').notNull(),
+  createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
+  updatedAt: timestamp('updatedAt', { withTimezone: false }).notNull(),
+})
+
+export const chatMessages = pgTable('chat_messages', {
+  id: text('id').primaryKey(),
+  threadId: text('threadId').notNull(),
+  senderId: text('senderId').notNull(),
+  senderName: text('senderName').notNull(),
+  senderRole: text('senderRole').notNull(),
+  body: text('body').notNull(),
+  createdAt: timestamp('createdAt', { withTimezone: false }).notNull(),
+})
+
 export type EducatorRecord = typeof educators.$inferSelect
 export type NewEducatorRecord = typeof educators.$inferInsert
 export type LearningMaterialRecord = typeof learningMaterials.$inferSelect
 export type NewLearningMaterialRecord = typeof learningMaterials.$inferInsert
 export type SessionRequestRecord = typeof sessionRequests.$inferSelect
 export type AnnouncementRecord = typeof announcements.$inferSelect
+export type QuizRecord = typeof quizzes.$inferSelect
+export type QuizSubmissionRecord = typeof quizSubmissions.$inferSelect
+export type ChatThreadRecord = typeof chatThreads.$inferSelect
+export type ChatMessageRecord = typeof chatMessages.$inferSelect

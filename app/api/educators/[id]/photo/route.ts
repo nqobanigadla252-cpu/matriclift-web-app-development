@@ -1,8 +1,8 @@
-import { get } from '@vercel/blob'
 import { eq } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { isMatricLiftAdmin } from '@/lib/admin'
+import { getBlob } from '@/lib/blob'
 import { db } from '@/lib/db'
 import { educators } from '@/lib/db/schema'
 
@@ -18,10 +18,10 @@ export async function GET(request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: 'Photo not found.' }, { status: 404 })
   }
 
-  const blob = await get(educator.photo, { access: 'private' })
+  const blob = await getBlob(educator.photo, { access: 'private' })
   if (!blob) return NextResponse.json({ error: 'Photo not found.' }, { status: 404 })
 
-  return new NextResponse(blob.stream, {
+  return new NextResponse(blob.stream as BodyInit, {
     headers: {
       'Content-Type': blob.blob.contentType || 'image/jpeg',
       'Cache-Control': 'private, max-age=300',

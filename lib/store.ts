@@ -77,6 +77,8 @@ export type SessionRequestRecord = {
   preferredTime: string
   notes: string
   status: 'new' | 'contacted' | 'scheduled' | 'closed'
+  meetingLink?: string | null
+  educatorReply?: string | null
   createdAt: string
   updatedAt?: string
   isSample?: boolean
@@ -101,46 +103,12 @@ export type AnnouncementRecord = {
   isSample?: boolean
 }
 
-const sampleEducators: EducatorRecord[] = [
-  { id: 'sample-educator-1', name: 'N Ntuli', subject: 'Accounting', initials: 'NN', color: '#e9c7b2', bio: 'Experienced Matric educator', rating: '', fee: 0, languages: '', availability: '', phone: '27822648067', whatsapp: '27822648067', email: '', photo: null, feeNotes: 'Ask educator', visible: true, isSample: true },
-  { id: 'sample-educator-2', name: 'S Ntuli', subject: 'Mathematics, Economics', initials: 'SN', color: '#bfd5e8', bio: 'Experienced Matric educator', rating: '', fee: 0, languages: '', availability: '', phone: '27764336808', whatsapp: '27764336808', email: '', photo: null, feeNotes: 'Ask educator', visible: true, isSample: true },
-  { id: 'sample-educator-3', name: 'N.Q Dlamini', subject: 'Business Studies, Mathematical Literacy', initials: 'ND', color: '#e8d5ab', bio: 'Experienced Matric educator', rating: '', fee: 0, languages: '', availability: '', phone: '27608611119', whatsapp: '27608611119', email: '', photo: null, feeNotes: 'Ask educator', visible: true, isSample: true },
-  { id: 'sample-educator-4', name: 'P Phathakahle', subject: 'Physical Sciences', initials: 'PP', color: '#c6ddb8', bio: 'Experienced Matric educator', rating: '', fee: 0, languages: '', availability: '', phone: '27793178983', whatsapp: '27793178983', email: '', photo: null, feeNotes: 'Ask educator', visible: true, isSample: true },
-  { id: 'sample-educator-5', name: 'Akhona', subject: 'Life Sciences', initials: 'A', color: '#d2c8e6', bio: 'Experienced Matric educator', rating: '', fee: 0, languages: '', availability: '', phone: '27606773268', whatsapp: '27606773268', email: '', photo: null, feeNotes: 'Ask educator', visible: true, isSample: true },
-]
-
-const sampleFiles: MaterialRecord[] = [
-  { id: 'sample-file-1', title: 'Quadratic equations: worked examples', description: 'A step-by-step guide to solving quadratic equations.', type: 'study', subject: 'Mathematics', term: 2, fileName: 'quadratic-equations.pdf', pathname: '', url: '', contentType: 'application/pdf', sizeBytes: 2457600, year: 2026, createdAt: '2026-06-12T09:00:00.000Z', status: 'published', views: 842, downloads: 218, educatorName: 'Nomsa Dlamini', isSample: true },
-  { id: 'sample-file-2', title: 'June revision: balance sheets', description: 'Key concepts and practice examples for balance sheets.', type: 'papers', subject: 'Accounting', term: 2, fileName: 'balance-sheets.pdf', pathname: '', url: '', contentType: 'application/pdf', sizeBytes: 1900000, year: 2026, createdAt: '2026-06-08T09:00:00.000Z', status: 'published', views: 617, downloads: 154, educatorName: 'Ayesha Khan', isSample: true },
-  { id: 'sample-file-3', title: 'Mechanics: motion and forces', description: 'A concise recap of motion and forces.', type: 'study', subject: 'Physical Sciences', term: 1, fileName: 'mechanics-notes.pdf', pathname: '', url: '', contentType: 'application/pdf', sizeBytes: 3120000, year: 2026, createdAt: '2026-03-18T09:00:00.000Z', status: 'published', views: 456, downloads: 97, educatorName: 'Thabo Mokoena', isSample: true },
-  { id: 'sample-file-4', title: 'Ecosystems: exam preparation', description: 'Study notes and practice questions on ecosystems.', type: 'memos', subject: 'Life Sciences', term: 3, fileName: 'ecosystems-revision.pdf', pathname: '', url: '', contentType: 'application/pdf', sizeBytes: 1740000, year: 2026, createdAt: '2026-08-02T09:00:00.000Z', status: 'published', views: 328, downloads: 72, educatorName: 'Lerato Nkosi', isSample: true },
-]
-
-const sampleRequests: SessionRequestRecord[] = [
-  { id: 'sample-request-1', userId: 'sample-admin', learnerId: 'sample-learner-1', learnerName: 'Amahle Dube', learnerEmail: 'amahle@example.co.za', learnerPhone: '+27 71 555 0112', subject: 'Mathematics', preferredTime: 'Weekdays after 16:00', notes: 'Would like help with trigonometry before the next test.', status: 'new', createdAt: '2026-11-12T10:30:00.000Z', isSample: true },
-  { id: 'sample-request-2', userId: 'sample-admin', learnerId: 'sample-learner-2', learnerName: 'Kabelo Maseko', learnerEmail: 'kabelo@example.co.za', learnerPhone: '+27 72 555 0194', subject: 'Accounting', preferredTime: 'Saturday morning', notes: 'Working through cash-flow statements.', status: 'contacted', createdAt: '2026-11-10T13:15:00.000Z', isSample: true },
-  { id: 'sample-request-3', userId: 'sample-admin', learnerId: 'sample-learner-3', learnerName: 'Mia Jacobs', learnerEmail: 'mia@example.co.za', learnerPhone: null, subject: 'Physical Sciences', preferredTime: 'Online, flexible', notes: 'Please focus on electric circuits.', status: 'new', createdAt: '2026-11-08T08:45:00.000Z', isSample: true },
-]
-
-const sampleLearners: LearnerRecord[] = [
-  { id: 'sample-learner-1', name: 'Amahle Dube', email: 'amahle@example.co.za', createdAt: '2026-11-12T10:30:00.000Z', isSample: true },
-  { id: 'sample-learner-2', name: 'Kabelo Maseko', email: 'kabelo@example.co.za', createdAt: '2026-11-10T13:15:00.000Z', isSample: true },
-  { id: 'sample-learner-3', name: 'Mia Jacobs', email: 'mia@example.co.za', createdAt: '2026-11-08T08:45:00.000Z', isSample: true },
-  { id: 'sample-learner-4', name: 'Lethabo Khumalo', email: 'lethabo@example.co.za', createdAt: '2026-11-04T09:20:00.000Z', isSample: true },
-]
-
-const sampleAnnouncements: AnnouncementRecord[] = [
-  { id: 'sample-announcement-1', title: 'Welcome to the new term', body: 'Your next term is a fresh opportunity. Choose one topic to practise this week and keep building momentum.', status: 'published', createdAt: '2026-11-01T08:00:00.000Z', isSample: true },
-  { id: 'sample-announcement-2', title: 'Exam preparation resources', body: 'New revision notes and practice papers are being added to the learning library. Check your subject folders for updates.', status: 'published', createdAt: '2026-10-24T08:00:00.000Z', isSample: true },
-  { id: 'sample-announcement-3', title: 'Educator sessions', body: 'One-on-one support is available. Contact an educator to request a session and agree on fees before booking.', status: 'published', createdAt: '2026-10-18T08:00:00.000Z', isSample: true },
-]
-
 const demoState = {
-  files: sampleFiles,
-  educators: sampleEducators,
-  sessionRequests: sampleRequests,
-  learners: sampleLearners,
-  announcements: sampleAnnouncements,
+  files: [] as MaterialRecord[],
+  educators: [] as EducatorRecord[],
+  sessionRequests: [] as SessionRequestRecord[],
+  learners: [] as LearnerRecord[],
+  announcements: [] as AnnouncementRecord[],
 }
 
 interface MatricLiftStore {

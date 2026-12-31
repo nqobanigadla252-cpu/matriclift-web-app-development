@@ -1,8 +1,8 @@
-import { get } from '@vercel/blob'
 import { and, eq, sql } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { isMatricLiftAdmin } from '@/lib/admin'
+import { getBlob } from '@/lib/blob'
 import { db } from '@/lib/db'
 import { learningMaterials } from '@/lib/db/schema'
 
@@ -20,7 +20,7 @@ export async function GET(request: Request, { params }: RouteContext) {
   const canViewDraft = material.userId === session.user.id && isMatricLiftAdmin(session.user.email)
   if (material.status !== 'published' && !canViewDraft) return NextResponse.json({ error: 'File not found.' }, { status: 404 })
 
-  const blob = await get(material.pathname, {
+  const blob = await getBlob(material.pathname, {
     access: 'private',
     ifNoneMatch: request.headers.get('if-none-match') ?? undefined,
   })
@@ -47,5 +47,5 @@ export async function GET(request: Request, { params }: RouteContext) {
       .where(eq(learningMaterials.id, material.id))
   }
 
-  return new NextResponse(blob.stream, { headers: responseHeaders })
+  return new NextResponse(blob.stream as BodyInit, { headers: responseHeaders })
 }

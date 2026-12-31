@@ -389,3 +389,20 @@ img.viewer-media{background:transparent}
 .auth-aside-copy dl>div+div{padding-left:28px;border-left:1px solid #ffffff2e}
 .auth-aside-copy dt{font-size:26px;font-weight:800}
 .auth-aside-copy dd{color:#cfe4f2}
+
+/* PWA install banner */
+.install-banner{position:fixed;z-index:26;top:64px;left:12px;right:12px;display:flex;align-items:center;gap:12px;border:1px solid #d4e1ed;border-radius:14px;background:#f4f9fd;padding:12px 14px;box-shadow:0 14px 36px #0f27482e;animation:install-in .3s ease}
+@keyframes install-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.install-icon{display:grid;place-items:center;width:40px;height:40px;flex:0 0 auto;border-radius:11px;background:linear-gradient(135deg,#1e4fa3,#14a3a3);color:#f4f9fd}
+.install-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.install-copy strong{font-size:13px;color:#0f2748}
+.install-copy small{font-size:11px;line-height:1.45;color:#536a84}
+.install-btn{border:0;border-radius:9px;background:#1e4fa3;color:#f4f9fd;font-size:12px;font-weight:700;padding:10px 16px;cursor:pointer;white-space:nowrap}
+.install-btn:hover{background:#173f87}
+.install-close{flex:0 0 auto;display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:#6b7d92;cursor:pointer}
+.install-close:hover{background:#dff0f7}
+@media(min-width:761px){.install-banner{top:auto;bottom:86px;left:auto;right:18px;width:min(360px,90vw)}}
+.app-dark .install-banner{background:#1b2533;border-color:#344052}
+.app-dark .install-copy strong{color:#dbe4f0}
+.app-dark .install-copy small{color:#9fb0c4}
+.app-dark .install-close:hover{background:#22304a}

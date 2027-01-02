@@ -62,18 +62,50 @@ const readMeta = async (): Promise<BlobMeta> =>
 const writeMeta = (meta: BlobMeta) =>
   mkdir(rootDir, { recursive: true }).then(() => writeFile(metaFile, JSON.stringify(meta)))
 
-// Issues a one-time signed URL so the browser can PUT the file straight to
-// Supabase — the bytes never pass through this server (avoids the ~4.5 MB
-// serverless request limit and doubles network resilience).
-export async function createSignedUpload(pathname: string) {
-  const response = await withRetry(() => fetch(`${supabaseUrl}/storage/v1/object/upload/sign/${bucket}/${pathname.split('/').map(encodeURIComponent).join('/')}`, {
+// Resumable (TUS) uploads: the browser sends the file in small chunks through
+// our API, and the server relays each slice to Supabase. Slow or reset-prone
+// connections only ever lose one small chunk — never the whole file — and the
+// API body stays far below the ~4.5 MB serverless request limit.
+const resumableBase = `${supabaseUrl}/storage/v1/upload/resumable`
+
+export async function createResumableUpload(pathname: string, size: number, contentType: string) {
+  const meta = (value: string) => Buffer.from(value).toString('base64')
+  const response = await withRetry(() => fetch(resumableBase, {
     method: 'POST',
-    headers: storageHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ upsert: true }),
+    headers: storageHeaders({
+      'Tus-Resumable': '1.0.0',
+      'Upload-Length': String(size),
+      'x-upsert': 'true',
+      'Upload-Metadata': `bucketName ${meta(bucket)},objectName ${meta(pathname)},contentType ${meta(contentType)},cacheControl ${meta('3600')}`,
+    }),
   }))
-  if (!response.ok) throw new Error(`Signed upload URL failed: ${await response.text()}`)
-  const body = await response.json() as { url: string }
-  return `${supabaseUrl}/storage/v1${body.url}`
+  if (!response.ok) throw new Error(`Resumable upload could not be created: ${await response.text()}`)
+  const location = response.headers.get('Location') ?? ''
+  if (!location) throw new Error('Resumable upload returned no upload URL.')
+  return location.startsWith('http') ? location : `${supabaseUrl}${location.startsWith('/storage') ? '' : '/storage/v1'}${location}`
+}
+
+export async function resumableOffset(uploadUrl: string) {
+  if (!uploadUrl.startsWith(`${resumableBase}/`)) throw new Error('Invalid upload URL.')
+  const response = await withRetry(() => fetch(uploadUrl, { method: 'HEAD', headers: storageHeaders({ 'Tus-Resumable': '1.0.0' }) }))
+  if (!response.ok) throw new Error(`Could not read upload offset (${response.status})`)
+  return Number(response.headers.get('Upload-Offset') ?? 0)
+}
+
+export async function uploadResumableChunk(uploadUrl: string, offset: number, data: Buffer) {
+  if (!uploadUrl.startsWith(`${resumableBase}/`)) throw new Error('Invalid upload URL.')
+  const response = await fetch(uploadUrl, {
+    method: 'PATCH',
+    headers: storageHeaders({
+      'Tus-Resumable': '1.0.0',
+      'Upload-Offset': String(offset),
+      'Content-Type': 'application/offset+octet-stream',
+    }),
+    body: new Uint8Array(data),
+  })
+  if (response.status === 409) return resumableOffset(uploadUrl)
+  if (response.status !== 204) throw new Error(`Chunk upload failed (${response.status})`)
+  return offset + data.length
 }
 
 export async function putBlob(pathname: string, data: Buffer, contentType: string) {

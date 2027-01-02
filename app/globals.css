@@ -414,3 +414,28 @@ img.viewer-media{background:transparent}
 .file-row,.file-row *{-webkit-user-select:none;user-select:none}
 .viewer-panel,.viewer-panel *{-webkit-user-select:none;user-select:none}
 @media print{.main-area,.viewer-panel,.bot-fab,.install-banner,.sidebar,.bottom-nav,.wm-layer{display:none!important}}
+
+@media(max-width:760px){
+  .bottom-nav{justify-content:stretch;height:auto;min-height:60px;padding:4px 4px calc(env(safe-area-inset-bottom) + 4px)}
+  .bottom-nav button{flex:1;min-width:0;min-height:48px;gap:2px;font-size:12px;font-weight:600;line-height:1.2;color:#667b95;position:relative;border-radius:8px}
+  .bottom-nav button svg{width:20px;height:20px}
+  .bottom-nav button.bottom-active{color:#1e4fa3}
+  .bottom-tick{position:absolute;top:0;left:16px;right:16px;height:2px;border-radius:99px;background:#1e4fa3}
+  .nav-sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;display:flex;flex-direction:column;gap:4px;max-height:72dvh;overflow-y:auto;border-radius:18px 18px 0 0;border-top:1px solid #d4e1ed;background:#f4f9fd;padding:10px 12px calc(env(safe-area-inset-bottom) + 14px);box-shadow:0 -12px 40px #12284b26}
+  .nav-sheet::before{content:"";width:38px;height:4px;border-radius:99px;background:#cbdced;margin:0 auto 8px}
+  .nav-sheet button{display:flex;align-items:center;gap:12px;min-height:44px;border:0;border-radius:12px;background:none;padding:0 14px;font-size:14px;font-weight:600;color:#35516f;text-align:left}
+  .nav-sheet button svg{flex:0 0 auto;color:#667b95}
+  .nav-sheet button.sheet-active{background:#1e4fa3;color:#f4f9fd}
+  .nav-sheet button.sheet-active svg{color:#f4f9fd}
+  .nav-sheet .nav-count{margin-left:auto}
+  .nav-sheet-div{height:1px;background:#d4e1ed;margin:6px 4px}
+  .nav-sheet .nav-sheet-logout{color:#933b4b}
+}
+.app-dark .nav-sheet{background:#1b2533;border-color:#344052}
+.app-dark .nav-sheet::before{background:#344052}
+.app-dark .nav-sheet button{color:#c0cada}
+.app-dark .nav-sheet button svg{color:#8995a9}
+.app-dark .nav-sheet button.sheet-active{background:#1e4fa3;color:#f4f9fd}
+.app-dark .nav-sheet button.sheet-active svg{color:#f4f9fd}
+.app-dark .nav-sheet-div{background:#344052}
+.app-dark .bottom-nav button{color:#8995a9}

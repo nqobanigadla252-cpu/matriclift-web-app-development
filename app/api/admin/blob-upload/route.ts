@@ -1,7 +1,7 @@
 import { handleUpload } from '@vercel/blob/client'
 import { NextResponse } from 'next/server'
 import { getAdminFromRequest } from '@/lib/admin'
-import { createSignedUpload, putBlob, usesServerStorage } from '@/lib/blob'
+import { createResumableUpload, putBlob, resumableOffset, uploadResumableChunk, usesServerStorage } from '@/lib/blob'
 
 const materialTypes = [
   'video/mp4',
@@ -30,17 +30,39 @@ export async function POST(request: Request) {
   if (!admin) return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 })
 
   try {
+    if (usesServerStorage && request.headers.get('x-upload-mode') === 'tus-chunk') {
+      const uploadUrl = String(request.headers.get('x-upload-url') ?? '')
+      const offset = Number(request.headers.get('x-upload-offset') ?? '0')
+      const data = Buffer.from(await request.arrayBuffer())
+      if (!data.length || data.length > 8 * 1024 * 1024 || !Number.isInteger(offset) || offset < 0) {
+        return NextResponse.json({ error: 'Invalid upload chunk.' }, { status: 400 })
+      }
+      try {
+        const nextOffset = await uploadResumableChunk(uploadUrl, offset, data)
+        return NextResponse.json({ offset: nextOffset })
+      } catch {
+        const real = await resumableOffset(uploadUrl).catch(() => null)
+        return NextResponse.json({ error: 'The chunk could not be saved.', offset: real }, { status: 502 })
+      }
+    }
+
     if (usesServerStorage && request.headers.get('content-type')?.includes('application/json')) {
-      const body = await request.json() as { mode?: string; pathname?: string; clientPayload?: string; contentType?: string; size?: number }
-      if (body.mode !== 'signed') return NextResponse.json({ error: 'Unsupported upload request.' }, { status: 400 })
+      const body = await request.json() as { mode?: string; pathname?: string; clientPayload?: string; contentType?: string; size?: number; uploadUrl?: string }
+
+      if (body.mode === 'tus-head') {
+        const offset = await resumableOffset(String(body.uploadUrl ?? ''))
+        return NextResponse.json({ offset })
+      }
+
+      if (body.mode !== 'tus-create') return NextResponse.json({ error: 'Unsupported upload request.' }, { status: 400 })
 
       const rules = rulesFor(admin.id, String(body.pathname ?? ''), body.clientPayload ?? null)
       if (!rules.allowedContentTypes.includes(String(body.contentType)) || !body.size || body.size > rules.maximumSizeInBytes) {
         return NextResponse.json({ error: 'This file type or size is not allowed.' }, { status: 400 })
       }
 
-      const signedUrl = await createSignedUpload(String(body.pathname))
-      return NextResponse.json({ signedUrl, pathname: body.pathname })
+      const uploadUrl = await createResumableUpload(String(body.pathname), Number(body.size), String(body.contentType))
+      return NextResponse.json({ uploadUrl, pathname: body.pathname })
     }
 
     if (usesServerStorage && request.headers.get('content-type')?.includes('multipart/form-data')) {

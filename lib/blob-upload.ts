@@ -11,16 +11,22 @@ type UploadOptions = {
   multipart?: boolean
 }
 
-// Server-storage mode: ask the API for a one-time Supabase signed upload URL,
-// then PUT the file straight to storage — bytes never pass through our server,
-// so large uploads stay reliable and do not hit request-body limits.
+const CHUNK_SIZE = 1024 * 1024
+const MAX_CHUNK_FAILURES = 10
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// Server-storage mode: create a resumable (TUS) upload on Supabase via the API,
+// then send the file in small chunks through the API. Each chunk is retried
+// independently and the true offset is re-read after failures, so a reset or
+// flaky connection loses at most one slice — never the whole file.
 export async function upload(pathname: string, file: File | Blob, options: UploadOptions): Promise<PutBlobResult> {
   if (process.env.NEXT_PUBLIC_SERVER_UPLOAD === '1') {
     const meta = await fetch(options.handleUploadUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        mode: 'signed',
+        mode: 'tus-create',
         pathname,
         clientPayload: options.clientPayload ?? '',
         contentType: file.type || 'application/octet-stream',
@@ -29,23 +35,43 @@ export async function upload(pathname: string, file: File | Blob, options: Uploa
     })
     const metaBody = await meta.json().catch(() => null)
     if (!meta.ok) throw new Error(metaBody?.error || 'The file could not be uploaded.')
+    const uploadUrl = metaBody.uploadUrl as string
 
-    await new Promise<void>((resolve, reject) => {
-      const xhr = new XMLHttpRequest()
-      xhr.open('PUT', metaBody.signedUrl as string)
-      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) {
-          options.onUploadProgress?.({ loaded: event.loaded, total: event.total, percentage: Math.round((event.loaded / event.total) * 100) })
-        }
+    let offset = 0
+    let failures = 0
+    while (offset < file.size) {
+      const data = file.slice(offset, Math.min(offset + CHUNK_SIZE, file.size))
+      const result = await fetch(options.handleUploadUrl, {
+        method: 'POST',
+        headers: {
+          'x-upload-mode': 'tus-chunk',
+          'x-upload-url': uploadUrl,
+          'x-upload-offset': String(offset),
+          'Content-Type': 'application/octet-stream',
+        },
+        body: data,
+      }).then((r) => r.json().then((body) => ({ ok: r.ok, body }))).catch(() => null)
+
+      if (result?.ok && typeof result.body?.offset === 'number') {
+        offset = result.body.offset
+        failures = 0
+        options.onUploadProgress?.({ loaded: offset, total: file.size, percentage: Math.round((offset / file.size) * 100) })
+        continue
       }
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) resolve()
-        else reject(new Error(`Upload failed (${xhr.status}). The file may be bigger than the 50 MB storage limit.`))
-      }
-      xhr.onerror = () => reject(new Error('The upload was interrupted. Check your connection and try again.'))
-      xhr.send(file)
-    })
+
+      failures += 1
+      if (failures > MAX_CHUNK_FAILURES) throw new Error('The upload was interrupted too many times. Check your connection and try again.')
+      await sleep(600 * failures)
+
+      // The server may have saved bytes before the connection dropped —
+      // resync the offset so no chunk is sent twice.
+      const head = await fetch(options.handleUploadUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'tus-head', uploadUrl }),
+      }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      if (Number.isInteger(head?.offset) && head.offset >= 0) offset = Math.min(head.offset, file.size)
+    }
 
     const storedPath = metaBody.pathname as string
     const url = `/demo-blob/${storedPath}`

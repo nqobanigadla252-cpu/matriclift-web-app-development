@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     const sizeBytes = Number(body.sizeBytes)
     const status = body.status === 'draft' ? 'draft' : 'published'
 
-    if (!title || !subject || !folders.has(type) || !pathname.startsWith(`matriclift/${admin.id}/materials/`) || !fileName || !contentTypes.has(contentType) || !Number.isInteger(term) || term < 1 || term > 4 || !Number.isInteger(year) || year < 2000 || year > 2200 || !Number.isFinite(sizeBytes) || sizeBytes <= 0 || sizeBytes > 250 * 1024 * 1024) {
+    if (!title || !subject || !folders.has(type) || !pathname.startsWith(`matriclift/${admin.id}/materials/`) || !fileName || !contentTypes.has(contentType) || !Number.isInteger(term) || term < 1 || term > 4 || !Number.isInteger(year) || year < 2000 || year > 2200 || !Number.isFinite(sizeBytes) || sizeBytes <= 0 || sizeBytes > 50 * 1024 * 1024) {
       return NextResponse.json({ error: 'Check the file details and try again.' }, { status: 400 })
     }
 

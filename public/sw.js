@@ -1,8 +1,9 @@
 /* MatricLift service worker — static asset caching + offline shell.
    API calls and auth are never cached (private learner data). */
-const VERSION = 'matriclift-v1'
+const VERSION = 'matriclift-v2'
 const STATIC_CACHE = `${VERSION}-static`
 const PAGE_CACHE = `${VERSION}-pages`
+const OFFLINE_CACHE = 'matriclift-offline'
 const PRECACHE = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png']
 
 self.addEventListener('install', (event) => {
@@ -22,6 +23,13 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
+  // Material files saved for offline: serve from the offline cache if present.
+  if (url.pathname.startsWith('/api/materials/')) {
+    event.respondWith(
+      caches.open(OFFLINE_CACHE).then(async (cache) => (await cache.match(request, { ignoreSearch: true })) || fetch(request)),
+    )
+    return
+  }
   // Never touch API/auth/data — always live network.
   if (url.pathname.startsWith('/api/')) return
 

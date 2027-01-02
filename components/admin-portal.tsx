@@ -233,7 +233,7 @@ export function AdminPortal({ adminName, adminId, canManageUsers, allowedSubject
         if (!['mp4', 'mp3', 'pdf', 'docx', 'pptx', 'jpg', 'jpeg', 'png'].includes(extension)) {
           throw new Error(`“${file.name}” isn't a supported file type — use MP4, MP3, PDF, DOCX, PPTX, JPG or PNG.`)
         }
-        if (file.size > 250 * 1024 * 1024) throw new Error(`“${file.name}” is bigger than 250 MB.`)
+        if (file.size > 50 * 1024 * 1024) throw new Error(`“${file.name}” is bigger than 50 MB.`)
         const pathname = `matriclift/${adminId}/materials/${Date.now()}-${safeFileName(file.name)}`
         const blob = await upload(pathname, file, {
           access: 'private',
@@ -348,7 +348,7 @@ export function AdminPortal({ adminName, adminId, canManageUsers, allowedSubject
   const replaceMaterial = async (material: Material, originalFile: File) => {
     try {
       const file = normalizeFile(originalFile)
-      if (file.size > 250 * 1024 * 1024) throw new Error('Each file must be smaller than 250 MB.')
+      if (file.size > 50 * 1024 * 1024) throw new Error('Each file must be smaller than 50 MB.')
       const blob = await upload(`matriclift/${adminId}/materials/${Date.now()}-${safeFileName(file.name)}`, file, {
         access: 'private',
         handleUploadUrl: '/api/admin/blob-upload',
@@ -376,6 +376,7 @@ export function AdminPortal({ adminName, adminId, canManageUsers, allowedSubject
         phone: formatSouthAfricanNumber(educator.phone),
         whatsapp: formatSouthAfricanNumber(educator.whatsapp || educator.phone),
         subjects: educator.subject.split(',').map((value) => value.trim()).filter(Boolean),
+        languages: educator.languages,
         languageList: educator.languages.split(',').map((value) => value.trim()).filter(Boolean),
       })
     }
@@ -393,7 +394,7 @@ export function AdminPortal({ adminName, adminId, canManageUsers, allowedSubject
       setEducatorError('Enter a South African number with 10 digits starting with 0 or in +27 format.')
       return
     }
-    const normalizedForm = { ...educatorForm, phone: normalizedPhone, whatsapp: normalizedWhatsApp }
+    const normalizedForm = { ...educatorForm, phone: normalizedPhone, whatsapp: normalizedWhatsApp, languageList: educatorForm.languages.split(',').map((value) => value.trim()).filter(Boolean) }
     const sampleEducator = educators.find((educator) => educator.id === educatorForm.id && educator.isSample)
     if (sampleEducator) {
       const updated: EducatorRecord = {
@@ -403,7 +404,7 @@ export function AdminPortal({ adminName, adminId, canManageUsers, allowedSubject
         bio: educatorForm.bio,
         rating: String(educatorForm.rating),
         fee: educatorForm.fee,
-        languages: educatorForm.languageList.join(', '),
+        languages: normalizedForm.languageList.join(', '),
         availability: educatorForm.availability,
         phone: normalizedForm.phone,
         whatsapp: normalizedForm.whatsapp,
@@ -697,7 +698,7 @@ export function AdminPortal({ adminName, adminId, canManageUsers, allowedSubject
 
               {uploadOpen && <div className="fixed inset-0 z-30 flex justify-end bg-[#0f274866]" onClick={() => setUploadOpen(false)}>
                 <section className="h-full w-full max-w-lg overflow-y-auto border-l border-[#d4e1ed] bg-[#f4f9fd] p-5 shadow-xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="upload-heading" onClick={(event) => event.stopPropagation()}>
-                  <div className="mb-5 flex items-start justify-between gap-3"><div><h3 id="upload-heading" className="text-xl font-extrabold">Upload files</h3><p className="mt-1 text-base text-[#60758e]">MP4, MP3, PDF, DOCX, PPTX, JPG or PNG. Up to 250 MB per file.</p></div><button className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#e8f1fa] text-[#536a84] hover:bg-[#dff0f7]" aria-label="Close upload panel" onClick={() => setUploadOpen(false)}><X size={19} /></button></div>
+                  <div className="mb-5 flex items-start justify-between gap-3"><div><h3 id="upload-heading" className="text-xl font-extrabold">Upload files</h3><p className="mt-1 text-base text-[#60758e]">MP4, MP3, PDF, DOCX, PPTX, JPG or PNG. Up to 50 MB per file.</p></div><button className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#e8f1fa] text-[#536a84] hover:bg-[#dff0f7]" aria-label="Close upload panel" onClick={() => setUploadOpen(false)}><X size={19} /></button></div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <label className="block font-semibold">Subject<select className={`${inputClass} mt-1.5`} value={uploadForm.subject} onChange={(event) => setUploadForm({ ...uploadForm, subject: event.target.value })}>{scopedSubjects.map((subject) => <option key={subject}>{subject}</option>)}</select></label>
                     <label className="block font-semibold">Term<select className={`${inputClass} mt-1.5`} value={uploadForm.term} onChange={(event) => setUploadForm({ ...uploadForm, term: event.target.value })}>{[1, 2, 3, 4].map((term) => <option key={term} value={term}>Term {term}</option>)}</select></label>
@@ -733,7 +734,7 @@ export function AdminPortal({ adminName, adminId, canManageUsers, allowedSubject
                   <label className="block font-semibold">Rate per hour (R)<input type="number" min="0" max="10000" className={`${inputClass} mt-2`} value={educatorForm.fee || ''} onChange={(event) => setEducatorField('fee', Number(event.target.value))} placeholder="Ask educator" /></label>
                   <label className="block font-semibold">Rating (optional)<input type="number" min="0" max="5" step="0.1" className={`${inputClass} mt-2`} value={educatorForm.rating} onChange={(event) => setEducatorField('rating', event.target.value)} placeholder="Set when available" /></label>
                   <label className="block font-semibold">Availability (optional)<input className={`${inputClass} mt-2`} value={educatorForm.availability} onChange={(event) => setEducatorField('availability', event.target.value)} placeholder="Weekdays, 3–7pm" /></label>
-                  <label className="block font-semibold">Languages (optional)<input className={`${inputClass} mt-2`} value={educatorForm.languageList.join(', ')} onChange={(event) => setEducatorField('languageList', event.target.value.split(',').map((value) => value.trim()).filter(Boolean))} placeholder="English, isiZulu" /></label>
+                  <label className="block font-semibold">Languages (optional)<input className={`${inputClass} mt-2`} value={educatorForm.languages} onChange={(event) => setEducatorField('languages', event.target.value)} placeholder="English, isiZulu" /></label>
                   <label className="block font-semibold sm:col-span-2">Short bio<textarea className={`${inputClass} mt-2 min-h-24`} value={educatorForm.bio} onChange={(event) => setEducatorField('bio', event.target.value)} placeholder="Experienced Matric educator" /></label>
                   <label className="block font-semibold sm:col-span-2">Session fee notes<textarea className={`${inputClass} mt-2 min-h-20`} value={educatorForm.feeNotes} onChange={(event) => setEducatorField('feeNotes', event.target.value)} /></label>
                   <fieldset className="sm:col-span-2"><legend className="font-semibold">Subjects taught</legend><div className="mt-2 grid gap-2 sm:grid-cols-2">{scopedSubjects.map((subject) => <label key={subject} className="flex min-h-11 items-center gap-3 rounded-xl bg-[#e8f1fa] px-4"><input type="checkbox" className="size-5 accent-[#1e4fa3]" checked={educatorForm.subjects.includes(subject)} onChange={(event) => setEducatorField('subjects', event.target.checked ? [...educatorForm.subjects, subject] : educatorForm.subjects.filter((item) => item !== subject))} /><span>{subject}</span></label>)}</div></fieldset>

@@ -406,3 +406,11 @@ img.viewer-media{background:transparent}
 .app-dark .install-copy strong{color:#dbe4f0}
 .app-dark .install-copy small{color:#9fb0c4}
 .app-dark .install-close:hover{background:#22304a}
+
+/* Content protection — identity watermark + selection/print limits */
+.wm-layer{position:fixed;inset:0;z-index:40;pointer-events:none;display:grid;grid-template-columns:repeat(3,1fr);align-content:space-evenly;overflow:hidden}
+.wm-item{transform:rotate(-24deg);color:#0f2748;opacity:.05;font-size:12px;font-weight:700;white-space:nowrap;text-align:center}
+.app-dark .wm-item{color:#dbe4f0}
+.file-row,.file-row *{-webkit-user-select:none;user-select:none}
+.viewer-panel,.viewer-panel *{-webkit-user-select:none;user-select:none}
+@media print{.main-area,.viewer-panel,.bot-fab,.install-banner,.sidebar,.bottom-nav,.wm-layer{display:none!important}}

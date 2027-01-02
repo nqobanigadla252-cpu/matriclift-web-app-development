@@ -43,7 +43,7 @@ export async function ensureStorage() {
   const created = await withRetry(() => fetch(`${supabaseUrl}/storage/v1/bucket`, {
     method: 'POST',
     headers: storageHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ id: bucket, name: bucket, public: false, fileSizeLimit: 250 * 1024 * 1024 }),
+    body: JSON.stringify({ id: bucket, name: bucket, public: false, fileSizeLimit: 50 * 1024 * 1024 }),
   }))
   if (!created.ok) console.error('MatricLift storage bucket could not be created:', await created.text())
 }
@@ -61,6 +61,20 @@ const readMeta = async (): Promise<BlobMeta> =>
   JSON.parse(await readFile(metaFile, 'utf8').catch(() => '{}')) as BlobMeta
 const writeMeta = (meta: BlobMeta) =>
   mkdir(rootDir, { recursive: true }).then(() => writeFile(metaFile, JSON.stringify(meta)))
+
+// Issues a one-time signed URL so the browser can PUT the file straight to
+// Supabase — the bytes never pass through this server (avoids the ~4.5 MB
+// serverless request limit and doubles network resilience).
+export async function createSignedUpload(pathname: string) {
+  const response = await withRetry(() => fetch(`${supabaseUrl}/storage/v1/object/upload/sign/${bucket}/${pathname.split('/').map(encodeURIComponent).join('/')}`, {
+    method: 'POST',
+    headers: storageHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ upsert: true }),
+  }))
+  if (!response.ok) throw new Error(`Signed upload URL failed: ${await response.text()}`)
+  const body = await response.json() as { url: string }
+  return `${supabaseUrl}/storage/v1${body.url}`
+}
 
 export async function putBlob(pathname: string, data: Buffer, contentType: string) {
   if (usesSupabase) {

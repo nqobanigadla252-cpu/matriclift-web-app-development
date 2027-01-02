@@ -1,11 +1,12 @@
 import { PGlite } from '@electric-sql/pglite'
-import { drizzle as drizzleNodePostgres, type NodePgDatabase } from 'drizzle-orm/node-postgres'
+import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
-import { Pool } from 'pg'
+import { drizzle as drizzlePostgresJs } from 'drizzle-orm/postgres-js'
+import postgres from 'postgres'
 import * as schema from './schema'
 
 const globalForDatabase = globalThis as typeof globalThis & {
-  matricLiftPool?: Pool
+  matricLiftSql?: postgres.Sql
   matricLiftPglite?: PGlite
 }
 
@@ -13,13 +14,16 @@ const globalForDatabase = globalThis as typeof globalThis & {
 // stored on disk. Point DATABASE_URL at Supabase to use the real database.
 export const usesEmbeddedDatabase = !process.env.DATABASE_URL
 
-export const pool = usesEmbeddedDatabase
+// DATABASE_URL should target the Supavisor transaction-mode pooler (port 6543),
+// which allows many concurrent clients. Transaction mode does not support
+// prepared statements, so prepare is disabled on the client.
+export const sql = usesEmbeddedDatabase
   ? undefined
-  : (globalForDatabase.matricLiftPool ??= new Pool({
-      connectionString: process.env.DATABASE_URL,
+  : (globalForDatabase.matricLiftSql ??= postgres(process.env.DATABASE_URL!, {
+      prepare: false,
       max: 8,
-      idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 10_000,
+      idle_timeout: 30,
+      connect_timeout: 15,
     }))
 
 export const pglite = usesEmbeddedDatabase
@@ -28,4 +32,5 @@ export const pglite = usesEmbeddedDatabase
 
 export const localDb = pglite ? drizzlePglite(pglite, { schema }) : undefined
 
-export const db = (localDb ?? drizzleNodePostgres(pool!, { schema })) as NodePgDatabase<typeof schema>
+// Typed as NodePgDatabase — the query API surface is identical across drivers.
+export const db = (localDb ?? drizzlePostgresJs(sql!, { schema })) as unknown as NodePgDatabase<typeof schema>

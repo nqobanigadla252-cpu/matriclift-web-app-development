@@ -439,3 +439,14 @@ img.viewer-media{background:transparent}
 .app-dark .nav-sheet button.sheet-active svg{color:#f4f9fd}
 .app-dark .nav-sheet-div{background:#344052}
 .app-dark .bottom-nav button{color:#8995a9}
+
+@media(max-width:760px){
+  .main-area{padding-bottom:calc(env(safe-area-inset-bottom) + 78px)}
+  .file-controls{flex-wrap:wrap}
+  .file-controls .results-count{margin-left:auto}
+  .welcome-row{flex-wrap:wrap;gap:12px}
+}
+@media(max-width:420px){
+  .stats-grid{grid-template-columns:1fr 1fr}
+  .term-grid{grid-template-columns:1fr}
+}

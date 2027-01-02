@@ -265,8 +265,8 @@ export function MatricLiftApp({ initialUser }: { initialUser: { id: string; name
       <section className="bot-panel viewer-panel" role="dialog" aria-modal="true" aria-label={`Preview of ${viewer.title}`} onClick={(event) => event.stopPropagation()} onContextMenu={(event) => event.preventDefault()}>
         <div className="bot-head"><div><strong>{viewer.title}</strong><small>{viewer.type} · {viewer.size} · {viewer.educator}</small></div><button className="bot-close" onClick={() => setViewer(null)} aria-label="Close preview"><X size={18} /></button></div>
         <div className="viewer-body">
-          {viewKind(viewer.contentType) === 'video' && <video className="viewer-media" src={viewer.url} controls autoPlay playsInline controlsList="nodownload" disablePictureInPicture />}
-          {viewKind(viewer.contentType) === 'audio' && <div className="viewer-audio"><Headphones size={40} /><p>{viewer.title}</p><audio src={viewer.url} controls autoPlay controlsList="nodownload" /></div>}
+          {viewKind(viewer.contentType) === 'video' && <video className="viewer-media" src={viewer.url} controls autoPlay playsInline controlsList="nodownload noplaybackrate" disablePictureInPicture />}
+          {viewKind(viewer.contentType) === 'audio' && <div className="viewer-audio"><Headphones size={40} /><p>{viewer.title}</p><audio src={viewer.url} controls autoPlay controlsList="nodownload noplaybackrate" /></div>}
           {viewKind(viewer.contentType) === 'pdf' && <iframe className="viewer-frame" src={`${viewer.url}#toolbar=0&navpanes=0`} title={viewer.title} />}
           {viewKind(viewer.contentType) === 'image' && <img className="viewer-media" src={viewer.url} alt={viewer.title} draggable={false} />}
           {viewKind(viewer.contentType) === 'doc' && <div className="viewer-fallback"><FileText size={40} /><strong>No in-app preview for this file type</strong><p>This file can only be viewed inside MatricLift.</p></div>}
